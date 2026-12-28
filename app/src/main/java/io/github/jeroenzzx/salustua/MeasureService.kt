@@ -44,18 +44,14 @@ class MeasureService : Service() {
 
     /** Made-up packets, for the emulator, which has no Bluetooth sensors. */
     private fun demo() {
-        val meter = CadenceMeter()
         var second = 0
         val tick = object : Runnable {
             override fun run() {
                 second++
                 Band.heartRate(Band.packet(0x1e, 110 + second % 20))?.let(Recorder::heartRate)
-                val time = second * 1024 and 0xffff
-                val turns = second * 4 / 3
-                val packet = byteArrayOf(
-                    2, turns.toByte(), (turns shr 8).toByte(), time.toByte(), (time shr 8).toByte(),
-                )
-                CyclingSensor.crank(packet)?.let { meter.update(it, System.currentTimeMillis()) }?.let(Recorder::cadence)
+                // 25 km/h, 80 turns per minute and 120 watts.
+                val packet = byteArrayOf(0x44, 0, 0xc4.toByte(), 0x09, 160.toByte(), 0, 120, 0)
+                ExerciseBike.data(packet)?.let(Recorder::bike)
                 handler.postDelayed(this, 1_000)
             }
         }

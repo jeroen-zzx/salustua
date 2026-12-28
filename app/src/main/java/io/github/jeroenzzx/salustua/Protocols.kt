@@ -70,6 +70,55 @@ object CyclingSensor {
     }
 }
 
+/** The Bluetooth standard for exercise machines (FTMS), as far as exercise bikes go. */
+object ExerciseBike {
+    val SERVICE: UUID = standardId("1826")
+    val NOTIFY: UUID = standardId("2ad2")
+    val CONTROL: UUID = standardId("2ad9")
+
+    /** What the machine can do, and the ranges it supports. Only for the log. */
+    val ABOUT = listOf("2acc", "2ad4", "2ad5", "2ad6", "2ad7", "2ad8").map(::standardId)
+
+    val REQUEST_CONTROL = byteArrayOf(0x00)
+    val START = byteArrayOf(0x07)
+
+    /** Speed in km/h, cadence in turns per minute, distance in metres, power in watts. */
+    data class Data(
+        val speed: Double? = null,
+        val cadence: Int? = null,
+        val distance: Int? = null,
+        val resistance: Int? = null,
+        val power: Int? = null,
+    )
+
+    /** A packet starts with flags that tell which fields follow. Null when it is shorter than they promise. */
+    fun data(packet: ByteArray): Data? {
+        if (packet.size < 2) return null
+        val flags = packet.uint16(0)
+        var at = 2
+
+        fun field(present: Boolean, size: Int): Int? {
+            if (!present) return null
+            val start = at
+            at += size
+            if (at > packet.size) return null
+            return (0 until size).sumOf { packet.uint8(start + it) shl (8 * it) }
+        }
+
+        fun flag(bit: Int) = flags and (1 shl bit) != 0
+
+        val speed = field(!flag(0), 2) // This one is there when its flag is not set.
+        field(flag(1), 2) // Average speed.
+        val cadence = field(flag(2), 2)
+        field(flag(3), 2) // Average cadence.
+        val distance = field(flag(4), 3)
+        val resistance = field(flag(5), 2)?.toShort()?.toInt()
+        val power = field(flag(6), 2)?.toShort()?.toInt()
+        if (at > packet.size) return null
+        return Data(speed?.div(100.0), cadence?.div(2), distance, resistance, power)
+    }
+}
+
 /** Turns the counters of a cycling sensor into turns per minute. Both counters start over after 65535. */
 class CadenceMeter {
     private var last: CyclingSensor.Crank? = null

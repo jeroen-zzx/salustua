@@ -207,6 +207,8 @@ private fun Result(measurement: Measurement) {
     }
     Meter(R.string.heart_rate, measurement.heartRate, measurement, end)
     Meter(R.string.cadence, measurement.cadence, measurement, end)
+    if (measurement.power.isNotEmpty()) Meter(R.string.power, measurement.power, measurement, end)
+    if (measurement.speed.isNotEmpty()) Meter(R.string.speed, measurement.speed, measurement, end)
 }
 
 private val LinkState.text

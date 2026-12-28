@@ -38,6 +38,30 @@ class ProtocolsTest {
     }
 
     @Test
+    fun `exercise bike with speed, cadence and power`() {
+        assertEquals(
+            ExerciseBike.Data(speed = 25.0, cadence = 80, power = 120),
+            ExerciseBike.data(bytes(0x44, 0, 0xc4, 0x09, 160, 0, 120, 0)),
+        )
+    }
+
+    @Test
+    fun `exercise bike fields shift with the flags`() {
+        // No speed, but average speed, cadence, average cadence, distance, resistance, power and heart rate.
+        val packet = bytes(0x7f, 0x02, 1, 1, 121, 0, 2, 2, 0x10, 0x27, 0, 5, 0, 0xff, 0xff, 99)
+        assertEquals(
+            ExerciseBike.Data(cadence = 60, distance = 10_000, resistance = 5, power = -1),
+            ExerciseBike.data(packet),
+        )
+    }
+
+    @Test
+    fun `a cut off exercise bike packet is ignored`() {
+        assertNull(ExerciseBike.data(bytes(0x44, 0, 0xc4, 0x09, 160)))
+        assertNull(ExerciseBike.data(bytes(0x44)))
+    }
+
+    @Test
     fun `cadence, also when both counters start over`() {
         val meter = CadenceMeter()
         assertNull(meter.update(CyclingSensor.Crank(65535, 65000), 0))

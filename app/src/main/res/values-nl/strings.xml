@@ -13,6 +13,8 @@
     <string name="last">2. Laatste meting</string>
     <string name="heart_rate">Hartslag</string>
     <string name="cadence">Cadans</string>
+    <string name="power">Vermogen (W)</string>
+    <string name="speed">Snelheid (km/u)</string>
     <string name="stats">%1$d metingen, gemiddeld %2$d, langste gat %3$d s</string>
     <string name="no_readings">Nog geen metingen</string>
     <string name="duration">Duur %1$s</string>

@@ -10,6 +10,7 @@ import java.io.File
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import kotlin.math.roundToInt
 
 data class Reading(val at: Long, val value: Int)
 
@@ -33,6 +34,8 @@ data class Measurement(
     val end: Long? = null,
     val heartRate: List<Reading> = emptyList(),
     val cadence: List<Reading> = emptyList(),
+    val power: List<Reading> = emptyList(),
+    val speed: List<Reading> = emptyList(),
     val links: Map<String, LinkState> = emptyMap(),
 ) {
     val running get() = end == null
@@ -65,12 +68,25 @@ object Recorder {
         val end = done.end ?: return
         log("Heart rate: ${stats(done.heartRate, done.start, end)}")
         log("Cadence: ${stats(done.cadence, done.start, end)}")
+        log("Power: ${stats(done.power, done.start, end)}")
+        log("Speed: ${stats(done.speed, done.start, end)}")
         log("End")
     }
 
     fun heartRate(value: Int) = add { it.copy(heartRate = it.heartRate + Reading(System.currentTimeMillis(), value)) }
 
     fun cadence(value: Int) = add { it.copy(cadence = it.cadence + Reading(System.currentTimeMillis(), value)) }
+
+    fun bike(data: ExerciseBike.Data) {
+        val now = System.currentTimeMillis()
+        add {
+            it.copy(
+                cadence = it.cadence + listOfNotNull(data.cadence?.let { value -> Reading(now, value) }),
+                power = it.power + listOfNotNull(data.power?.let { value -> Reading(now, value) }),
+                speed = it.speed + listOfNotNull(data.speed?.let { value -> Reading(now, value.roundToInt()) }),
+            )
+        }
+    }
 
     fun link(name: String, link: LinkState) {
         log("$name: $link")

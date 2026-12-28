@@ -47,6 +47,17 @@ class SensorLink(private val context: Context, private val device: BluetoothDevi
         }
     }
 
+    private var bikeSpoke = false
+
+    /** Some machines stay silent until an app takes control. This does not touch the resistance. */
+    private val wakeBike = Runnable {
+        if (bikeSpoke) return@Runnable
+        Recorder.log("$name: silent, taking control")
+        listen(ExerciseBike.SERVICE, ExerciseBike.CONTROL, BluetoothGattDescriptor.ENABLE_INDICATION_VALUE)
+        write(ExerciseBike.REQUEST_CONTROL, ExerciseBike.SERVICE, ExerciseBike.CONTROL)
+        write(ExerciseBike.START, ExerciseBike.SERVICE, ExerciseBike.CONTROL)
+    }
+
     fun open() {
         if (closed) return
         Recorder.link(name, LinkState.CONNECTING)
@@ -58,6 +69,7 @@ class SensorLink(private val context: Context, private val device: BluetoothDevi
     fun close() {
         closed = true
         handler.removeCallbacks(keepGoing)
+        handler.removeCallbacks(wakeBike)
         waiting.clear()
         if (has(Band.SERVICE)) write(Band.STOP)
         handler.postDelayed({
@@ -77,6 +89,7 @@ class SensorLink(private val context: Context, private val device: BluetoothDevi
             gatt.discoverServices()
         } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
             handler.removeCallbacks(keepGoing)
+            handler.removeCallbacks(wakeBike)
             handler.removeCallbacks(giveUpWaiting)
             waiting.clear()
             busy = false
@@ -93,13 +106,21 @@ class SensorLink(private val context: Context, private val device: BluetoothDevi
         }
         if (closed) return
         val band = has(Band.SERVICE)
+        val bike = listen(ExerciseBike.SERVICE, ExerciseBike.NOTIFY)
         val known = listOf(
             band && listen(Band.SERVICE, Band.NOTIFY),
             // One source of heart rate is enough.
             !band && listen(StandardHeartRate.SERVICE, StandardHeartRate.NOTIFY),
-            listen(CyclingSensor.SERVICE, CyclingSensor.NOTIFY),
+            bike,
+            // And one source of cadence.
+            !bike && listen(CyclingSensor.SERVICE, CyclingSensor.NOTIFY),
         ).any { it }
         Recorder.link(name, if (known) LinkState.CONNECTED else LinkState.UNKNOWN)
+        if (bike) {
+            ExerciseBike.ABOUT.forEach(::read)
+            bikeSpoke = false
+            handler.postDelayed(wakeBike, 8_000)
+        }
         if (band) {
             write(Band.START)
             handler.removeCallbacks(keepGoing)
@@ -107,19 +128,27 @@ class SensorLink(private val context: Context, private val device: BluetoothDevi
         }
     }
 
-    private fun listen(service: UUID, characteristic: UUID): Boolean {
+    private fun read(about: UUID) {
+        val source = gatt?.getService(ExerciseBike.SERVICE)?.getCharacteristic(about) ?: return
+        enqueue { it.readCharacteristic(source) }
+    }
+
+    private fun listen(
+        service: UUID,
+        characteristic: UUID,
+        how: ByteArray = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE,
+    ): Boolean {
         val source = gatt?.getService(service)?.getCharacteristic(characteristic) ?: return false
         val switch = source.getDescriptor(NOTIFY_SWITCH) ?: return false
         enqueue {
             it.setCharacteristicNotification(source, true) &&
-                it.writeDescriptor(switch, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) ==
-                BluetoothStatusCodes.SUCCESS
+                it.writeDescriptor(switch, how) == BluetoothStatusCodes.SUCCESS
         }
         return true
     }
 
-    private fun write(packet: ByteArray) = enqueue {
-        val target = it.getService(Band.SERVICE)?.getCharacteristic(Band.WRITE)
+    private fun write(packet: ByteArray, service: UUID = Band.SERVICE, characteristic: UUID = Band.WRITE) = enqueue {
+        val target = it.getService(service)?.getCharacteristic(characteristic)
         Recorder.log("$name: > ${packet.toHexString()}")
         target != null && it.writeCharacteristic(target, packet, target.writeType) == BluetoothStatusCodes.SUCCESS
     }
@@ -156,11 +185,22 @@ class SensorLink(private val context: Context, private val device: BluetoothDevi
     override fun onCharacteristicWrite(gatt: BluetoothGatt, target: BluetoothGattCharacteristic, status: Int) =
         answered(status)
 
+    override fun onCharacteristicRead(
+        gatt: BluetoothGatt, source: BluetoothGattCharacteristic, value: ByteArray, status: Int,
+    ) {
+        Recorder.log("$name: ${source.uuid} holds ${value.toHexString()}")
+        answered(status)
+    }
+
     override fun onCharacteristicChanged(gatt: BluetoothGatt, source: BluetoothGattCharacteristic, value: ByteArray) {
         Recorder.log("$name: < ${value.toHexString()}")
         when (source.uuid) {
             Band.NOTIFY -> Band.heartRate(value)?.let(Recorder::heartRate)
             StandardHeartRate.NOTIFY -> StandardHeartRate.heartRate(value)?.let(Recorder::heartRate)
+            ExerciseBike.NOTIFY -> {
+                bikeSpoke = true
+                ExerciseBike.data(value)?.let(Recorder::bike)
+            }
             CyclingSensor.NOTIFY -> CyclingSensor.crank(value)
                 ?.let { cadence.update(it, System.currentTimeMillis()) }
                 ?.let(Recorder::cadence)
