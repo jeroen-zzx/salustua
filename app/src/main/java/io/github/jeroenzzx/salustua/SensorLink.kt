@@ -28,6 +28,7 @@ class SensorLink(private val context: Context, private val device: BluetoothDevi
     private var closed = false
     private var gatt: BluetoothGatt? = null
     private val cadence = CadenceMeter()
+    private var beats = 0
 
     private val giveUpWaiting = Runnable {
         Recorder.log("$name: no answer")
@@ -36,13 +37,12 @@ class SensorLink(private val context: Context, private val device: BluetoothDevi
     }
 
     private val keepGoing = object : Runnable {
-        private var lastCount = -1
+        private var lastBeats = -1
 
         override fun run() {
-            val count = Recorder.measurement.value?.heartRate?.size ?: 0
             // Without a single reading since the last time the band has probably stopped.
-            write(if (count == lastCount) Band.START else Band.CONTINUE)
-            lastCount = count
+            write(if (beats == lastBeats) Band.START else Band.CONTINUE)
+            lastBeats = beats
             handler.postDelayed(this, 25_000)
         }
     }
@@ -195,11 +195,15 @@ class SensorLink(private val context: Context, private val device: BluetoothDevi
     override fun onCharacteristicChanged(gatt: BluetoothGatt, source: BluetoothGattCharacteristic, value: ByteArray) {
         Recorder.log("$name: < ${value.toHexString()}")
         when (source.uuid) {
-            Band.NOTIFY -> Band.heartRate(value)?.let(Recorder::heartRate)
+            Band.NOTIFY -> Band.heartRate(value)?.let {
+                beats++
+                Recorder.heartRate(it)
+            }
             StandardHeartRate.NOTIFY -> StandardHeartRate.heartRate(value)?.let(Recorder::heartRate)
             ExerciseBike.NOTIFY -> {
                 bikeSpoke = true
-                ExerciseBike.data(value)?.let(Recorder::bike)
+                // Speed and power stay out: a sensor on the crank makes them up from the cadence.
+                ExerciseBike.data(value)?.cadence?.let(Recorder::cadence)
             }
             CyclingSensor.NOTIFY -> CyclingSensor.crank(value)
                 ?.let { cadence.update(it, System.currentTimeMillis()) }

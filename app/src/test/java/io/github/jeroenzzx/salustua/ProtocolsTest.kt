@@ -77,11 +77,4 @@ class ProtocolsTest {
         assertNull(meter.update(CyclingSensor.Crank(11, 1024), 2_000))
         assertEquals(0, meter.update(CyclingSensor.Crank(11, 1024), 4_500))
     }
-
-    @Test
-    fun `the longest gap includes the start and the end`() {
-        val readings = listOf(Reading(5_000, 100), Reading(6_000, 110))
-        assertEquals(Stats(2, 105, 14), stats(readings, 0, 20_000))
-        assertNull(stats(emptyList(), 0, 20_000))
-    }
 }

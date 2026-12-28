@@ -15,29 +15,41 @@ import android.os.PowerManager
 
 /** Keeps measuring with the screen off. */
 class MeasureService : Service() {
-    private var links: List<SensorLink> = emptyList()
+    private var links: List<SensorLink>? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private val handler = Handler(Looper.getMainLooper())
+
+    private val keepDraft = object : Runnable {
+        override fun run() {
+            Recorder.saveDraft(this@MeasureService)
+            handler.postDelayed(this, 30_000)
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (Recorder.measurement.value?.running == true) return START_NOT_STICKY
         startForeground(1, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        if (Recorder.live.value != null) {
+            // Every start has to be answered with a notification.
+            if (links == null) stopSelf()
+            return START_NOT_STICKY
+        }
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "salustua:measuring")
             .apply { acquire(6 * 60 * 60 * 1000L) }
-        Recorder.begin(this)
+        Recorder.begin(this, Sport.valueOf(intent?.getStringExtra(SPORT) ?: Sport.BIKE.name))
         links = Recorder.chosen.map { SensorLink(this, it) }
-        links.forEach(SensorLink::open)
+        links?.forEach(SensorLink::open)
+        handler.postDelayed(keepDraft, 30_000)
         if (intent?.getBooleanExtra(DEMO, false) == true && BuildConfig.DEBUG) demo()
         return START_NOT_STICKY
     }
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
-        links.forEach(SensorLink::close)
-        Recorder.end()
+        links?.forEach(SensorLink::close)
+        Recorder.end(this)
         wakeLock?.takeIf { it.isHeld }?.release()
         super.onDestroy()
     }
@@ -51,7 +63,7 @@ class MeasureService : Service() {
                 Band.heartRate(Band.packet(0x1e, 110 + second % 20))?.let(Recorder::heartRate)
                 // 25 km/h, 80 turns per minute and 120 watts.
                 val packet = byteArrayOf(0x44, 0, 0xc4.toByte(), 0x09, 160.toByte(), 0, 120, 0)
-                ExerciseBike.data(packet)?.let(Recorder::bike)
+                ExerciseBike.data(packet)?.cadence?.let(Recorder::cadence)
                 handler.postDelayed(this, 1_000)
             }
         }
@@ -71,18 +83,23 @@ class MeasureService : Service() {
             .setContentTitle(getString(R.string.notification))
             .setContentIntent(open)
             .setOngoing(true)
+            .setUsesChronometer(true)
             .build()
     }
 
     companion object {
         private const val CHANNEL = "measuring"
         private const val DEMO = "demo"
+        private const val SPORT = "sport"
 
-        fun start(context: Context, demo: Boolean = false) {
-            context.startForegroundService(Intent(context, MeasureService::class.java).putExtra(DEMO, demo))
+        fun start(context: Context, sport: Sport, demo: Boolean = false) {
+            context.startForegroundService(
+                Intent(context, MeasureService::class.java).putExtra(SPORT, sport.name).putExtra(DEMO, demo),
+            )
         }
 
         fun stop(context: Context) {
+            Recorder.end(context)
             context.stopService(Intent(context, MeasureService::class.java))
         }
     }

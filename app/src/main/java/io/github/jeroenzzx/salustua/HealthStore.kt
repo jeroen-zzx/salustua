@@ -1,34 +1,65 @@
 package io.github.jeroenzzx.salustua
 
 import android.content.Context
+import android.util.Log
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.CyclingPedalingCadenceRecord
+import androidx.health.connect.client.records.DistanceRecord
+import androidx.health.connect.client.records.ExerciseSegment
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeartRateRecord
+import androidx.health.connect.client.records.HeightRecord
 import androidx.health.connect.client.records.Record
+import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
+import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.records.metadata.Metadata
+import androidx.health.connect.client.request.ReadRecordsRequest
+import androidx.health.connect.client.time.TimeRangeFilter
+import androidx.health.connect.client.units.Energy
+import androidx.health.connect.client.units.Length
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import java.time.Duration
 import java.time.Instant
 import java.time.ZoneId
+import kotlin.math.roundToInt
 
-/** Writes a finished measurement to Health Connect. Saving the same one again replaces it. */
-class HealthStore(private val context: Context) {
+/** Hands workouts to Health Connect. Every record has a fixed name, so saving again replaces it. */
+class HealthStore(private val context: Context, private val workouts: WorkoutStore, private val settings: Settings) {
+    private val client by lazy { HealthConnectClient.getOrCreate(context) }
+    private val oneAtATime = Mutex()
+
     val available get() = HealthConnectClient.getSdkStatus(context) == HealthConnectClient.SDK_AVAILABLE
 
-    private val client by lazy { HealthConnectClient.getOrCreate(context) }
+    suspend fun allowed(permissions: Set<String>) =
+        available && client.permissionController.getGrantedPermissions().containsAll(permissions)
 
-    suspend fun allowed() = client.permissionController.getGrantedPermissions().containsAll(PERMISSIONS)
+    /** Hands over what is still waiting. What fails now is tried again when the app next opens. */
+    suspend fun sync() = oneAtATime.withLock {
+        val since = settings.autoHealthSince ?: return@withLock
+        try {
+            if (!allowed(WRITE)) return@withLock
+            workouts.all.value.filter { it.start >= since && !it.inHealth }.forEach { save(it) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w("Salustua", "Health Connect", e)
+        }
+    }
 
-    suspend fun save(measurement: Measurement, rowing: Boolean) {
-        val start = Instant.ofEpochMilli(measurement.start)
-        val end = Instant.ofEpochMilli(requireNotNull(measurement.end))
+    suspend fun save(workout: Workout) {
+        val start = Instant.ofEpochMilli(workout.start)
+        val end = Instant.ofEpochMilli(workout.end)
         val zone = ZoneId.systemDefault().rules.getOffset(start)
+        val version = System.currentTimeMillis()
 
         fun about(part: String) = Metadata.activelyRecorded(
             device = Device(type = Device.TYPE_PHONE),
-            clientRecordId = "salustua-${measurement.start}-$part",
-            clientRecordVersion = System.currentTimeMillis(),
+            clientRecordId = name(workout.id, part),
+            clientRecordVersion = version,
         )
 
         val records = mutableListOf<Record>(
@@ -38,46 +69,100 @@ class HealthStore(private val context: Context) {
                 endTime = end,
                 endZoneOffset = zone,
                 metadata = about("session"),
-                exerciseType = if (rowing) {
-                    ExerciseSessionRecord.EXERCISE_TYPE_ROWING_MACHINE
-                } else {
-                    ExerciseSessionRecord.EXERCISE_TYPE_BIKING_STATIONARY
+                exerciseType = when (workout.sport) {
+                    Sport.BIKE -> ExerciseSessionRecord.EXERCISE_TYPE_BIKING_STATIONARY
+                    Sport.ROWING -> ExerciseSessionRecord.EXERCISE_TYPE_ROWING_MACHINE
                 },
-                title = "Salustua test",
+                title = context.getString(workout.sport.title),
+                segments = workout.pauses.filter { it.to > it.from }.map {
+                    ExerciseSegment(
+                        Instant.ofEpochMilli(it.from), Instant.ofEpochMilli(it.to),
+                        ExerciseSegment.EXERCISE_SEGMENT_TYPE_PAUSE,
+                    )
+                },
             ),
         )
-        if (measurement.heartRate.isNotEmpty()) {
+        if (workout.heartRate.isNotEmpty()) {
             records += HeartRateRecord(
                 startTime = start,
                 startZoneOffset = zone,
                 endTime = end,
                 endZoneOffset = zone,
-                samples = measurement.heartRate.map {
+                samples = workout.heartRate.map {
                     HeartRateRecord.Sample(Instant.ofEpochMilli(it.at), it.value.toLong())
                 },
                 metadata = about("heart"),
             )
         }
-        if (!rowing && measurement.cadence.isNotEmpty()) {
+        if (workout.cadence.isNotEmpty()) {
             records += CyclingPedalingCadenceRecord(
                 startTime = start,
                 startZoneOffset = zone,
                 endTime = end,
                 endZoneOffset = zone,
-                samples = measurement.cadence.map {
+                samples = workout.cadence.map {
                     CyclingPedalingCadenceRecord.Sample(Instant.ofEpochMilli(it.at), it.value.toDouble())
                 },
                 metadata = about("cadence"),
             )
         }
+        workout.kcal?.let {
+            records += TotalCaloriesBurnedRecord(
+                startTime = start,
+                startZoneOffset = zone,
+                endTime = end,
+                endZoneOffset = zone,
+                energy = Energy.kilocalories(it.toDouble()),
+                metadata = about("calories"),
+            )
+        }
+        workout.rowing?.metres?.takeIf { settings.shareRowingDistance && it > 0 }?.let {
+            records += DistanceRecord(
+                startTime = start,
+                startZoneOffset = zone,
+                endTime = end,
+                endZoneOffset = zone,
+                distance = Length.meters(it.toDouble()),
+                metadata = about("distance"),
+            )
+        }
         client.insertRecords(records)
+        workouts.all.value.find { it.id == workout.id }?.let { workouts.save(it.copy(inHealth = true)) }
     }
+
+    suspend fun delete(id: Long) {
+        suspend fun gone(type: kotlin.reflect.KClass<out Record>, part: String) =
+            client.deleteRecords(type, emptyList(), listOf(name(id, part)))
+        gone(ExerciseSessionRecord::class, "session")
+        gone(HeartRateRecord::class, "heart")
+        gone(CyclingPedalingCadenceRecord::class, "cadence")
+        gone(TotalCaloriesBurnedRecord::class, "calories")
+        gone(DistanceRecord::class, "distance")
+    }
+
+    /** Average weight in kilos and last height in centimetres, over the 30 days Health Connect lets an app look back. */
+    suspend fun body(): Pair<Double?, Int?> {
+        val recent = TimeRangeFilter.after(Instant.now() - Duration.ofDays(30))
+        val weights = client.readRecords(ReadRecordsRequest(WeightRecord::class, recent)).records
+        val heights = client.readRecords(ReadRecordsRequest(HeightRecord::class, recent)).records
+        return weights.map { it.weight.inKilograms }.takeIf { it.isNotEmpty() }
+            ?.let { (it.average() * 10).roundToInt() / 10.0 } to
+            heights.maxByOrNull { it.time }?.let { (it.height.inMeters * 100).roundToInt() }
+    }
+
+    private fun name(id: Long, part: String) = "salustua-$id-$part"
 
     companion object {
         /** Cadence falls under the permission for workouts. */
-        val PERMISSIONS = setOf(
+        val WRITE = setOf(
             HealthPermission.getWritePermission(ExerciseSessionRecord::class),
             HealthPermission.getWritePermission(HeartRateRecord::class),
+            HealthPermission.getWritePermission(TotalCaloriesBurnedRecord::class),
+            HealthPermission.getWritePermission(DistanceRecord::class),
+        )
+        val BODY = setOf(
+            HealthPermission.getReadPermission(WeightRecord::class),
+            HealthPermission.getReadPermission(HeightRecord::class),
         )
     }
 }
