@@ -6,6 +6,8 @@ import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.CyclingPedalingCadenceRecord
 import androidx.health.connect.client.records.DistanceRecord
+import androidx.health.connect.client.records.ElevationGainedRecord
+import androidx.health.connect.client.records.ExerciseRoute
 import androidx.health.connect.client.records.ExerciseSegment
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeartRateRecord
@@ -37,12 +39,27 @@ class HealthStore(private val context: Context, private val workouts: WorkoutSto
     suspend fun allowed(permissions: Set<String>) =
         available && client.permissionController.getGrantedPermissions().containsAll(permissions)
 
+    private suspend fun granted() =
+        if (available) client.permissionController.getGrantedPermissions() else emptySet()
+
+    /** Imported workouts stay out: they came from an app that most likely shared them already. */
+    private fun waiting(since: Long) = workouts.all.value.filter { it.end >= since && !it.inHealth && !it.imported }
+
+    private fun needed(workout: Workout) = if (workout.track.isEmpty()) WRITE else ALL
+
+    /** Whether something waits for a permission that was not asked for before, such as the one for routes. */
+    suspend fun blocked(): Boolean {
+        val since = settings.autoHealthSince ?: return false
+        val granted = granted()
+        return available && waiting(since).any { !granted.containsAll(needed(it)) }
+    }
+
     /** Hands over what is still waiting. What fails now is tried again when the app next opens. */
     suspend fun sync() = oneAtATime.withLock {
         val since = settings.autoHealthSince ?: return@withLock
         try {
-            if (!allowed(WRITE)) return@withLock
-            workouts.all.value.filter { it.end >= since && !it.inHealth }.forEach { save(it) }
+            val granted = granted()
+            waiting(since).filter { granted.containsAll(needed(it)) }.forEach { save(it) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -55,6 +72,7 @@ class HealthStore(private val context: Context, private val workouts: WorkoutSto
         val end = Instant.ofEpochMilli(workout.end)
         val zone = ZoneId.systemDefault().rules.getOffset(start)
         val version = System.currentTimeMillis()
+        val granted = granted()
 
         fun about(part: String) = Metadata.activelyRecorded(
             device = Device(type = Device.TYPE_PHONE),
@@ -72,6 +90,10 @@ class HealthStore(private val context: Context, private val workouts: WorkoutSto
                 exerciseType = when (workout.sport) {
                     Sport.BIKE -> ExerciseSessionRecord.EXERCISE_TYPE_BIKING_STATIONARY
                     Sport.ROWING -> ExerciseSessionRecord.EXERCISE_TYPE_ROWING_MACHINE
+                    Sport.RUNNING -> ExerciseSessionRecord.EXERCISE_TYPE_RUNNING
+                    Sport.WALKING -> ExerciseSessionRecord.EXERCISE_TYPE_WALKING
+                    Sport.CYCLING -> ExerciseSessionRecord.EXERCISE_TYPE_BIKING
+                    Sport.OTHER -> ExerciseSessionRecord.EXERCISE_TYPE_OTHER_WORKOUT
                 },
                 title = context.getString(workout.sport.title),
                 segments = workout.pauses.filter { it.to > it.from }.map {
@@ -80,8 +102,28 @@ class HealthStore(private val context: Context, private val workouts: WorkoutSto
                         ExerciseSegment.EXERCISE_SEGMENT_TYPE_PAUSE,
                     )
                 },
+                exerciseRoute = workout.track.filter { it.at >= workout.start && it.at < workout.end }
+                    .distinctBy { it.at }.takeIf { it.isNotEmpty() && ROUTE in granted }?.let { track ->
+                        ExerciseRoute(
+                            track.map {
+                                ExerciseRoute.Location(
+                                    Instant.ofEpochMilli(it.at), it.lat, it.lon, altitude = it.alt?.let(Length::meters),
+                                )
+                            },
+                        )
+                    },
             ),
         )
+        workout.climb()?.takeIf { CLIMB in granted }?.let {
+            records += ElevationGainedRecord(
+                startTime = start,
+                startZoneOffset = zone,
+                endTime = end,
+                endZoneOffset = zone,
+                elevation = Length.meters(it.toDouble()),
+                metadata = about("climb"),
+            )
+        }
         if (workout.heartRate.isNotEmpty()) {
             records += HeartRateRecord(
                 startTime = start,
@@ -116,7 +158,7 @@ class HealthStore(private val context: Context, private val workouts: WorkoutSto
                 metadata = about("calories"),
             )
         }
-        workout.rowing?.metres?.takeIf { settings.shareRowingDistance && it > 0 }?.let {
+        workout.metres?.takeIf { (workout.rowing == null || settings.shareRowingDistance) && it > 0 }?.let {
             records += DistanceRecord(
                 startTime = start,
                 startZoneOffset = zone,
@@ -138,6 +180,7 @@ class HealthStore(private val context: Context, private val workouts: WorkoutSto
         gone(CyclingPedalingCadenceRecord::class, "cadence")
         gone(TotalCaloriesBurnedRecord::class, "calories")
         gone(DistanceRecord::class, "distance")
+        if (CLIMB in granted()) gone(ElevationGainedRecord::class, "climb")
     }
 
     /** Average weight in kilos and last height in centimetres, over the 30 days Health Connect lets an app look back. */
@@ -160,6 +203,9 @@ class HealthStore(private val context: Context, private val workouts: WorkoutSto
             HealthPermission.getWritePermission(TotalCaloriesBurnedRecord::class),
             HealthPermission.getWritePermission(DistanceRecord::class),
         )
+        private const val ROUTE = HealthPermission.PERMISSION_WRITE_EXERCISE_ROUTE
+        private val CLIMB = HealthPermission.getWritePermission(ElevationGainedRecord::class)
+        val ALL = WRITE + ROUTE + CLIMB
         val BODY = setOf(
             HealthPermission.getReadPermission(WeightRecord::class),
             HealthPermission.getReadPermission(HeightRecord::class),

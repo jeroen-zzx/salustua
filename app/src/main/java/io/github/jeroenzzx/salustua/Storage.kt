@@ -54,12 +54,17 @@ class WorkoutStore(private val folder: File) {
 
     private fun file(id: Long) = File(folder, "$id.json")
 
-    fun save(workout: Workout) {
+    fun save(workout: Workout) = save(listOf(workout))
+
+    @Synchronized
+    fun save(workouts: List<Workout>) {
         folder.mkdirs()
-        file(workout.id).writeSafely(workout.toJson())
-        state.value = (state.value.filter { it.id != workout.id } + workout).sortedByDescending { it.start }
+        workouts.forEach { file(it.id).writeSafely(it.toJson()) }
+        val ids = workouts.mapTo(HashSet()) { it.id }
+        state.value = (state.value.filter { it.id !in ids } + workouts).sortedByDescending { it.start }
     }
 
+    @Synchronized
     fun delete(id: Long) {
         file(id).delete()
         state.value = state.value.filter { it.id != id }
@@ -79,6 +84,25 @@ class Settings(context: Context) {
     var shareRowingDistance: Boolean
         get() = prefs.getBoolean("shareRowingDistance", false)
         set(value) = prefs.edit { putBoolean("shareRowingDistance", value) }
+
+    private fun flag(name: String, default: Boolean) = prefs.getBoolean(name, default)
+
+    var autoPause: Boolean
+        get() = flag("autoPause", true)
+        set(value) = prefs.edit { putBoolean("autoPause", value) }
+
+    var speakSplits: Boolean
+        get() = flag("speakSplits", true)
+        set(value) = prefs.edit { putBoolean("speakSplits", value) }
+
+    /** Map and weather. Off until asked for, since it tells others roughly where a run was. */
+    var online: Boolean
+        get() = flag("online", false)
+        set(value) = prefs.edit { putBoolean("online", value) }
+
+    var lastSport: Sport
+        get() = Sport.entries.find { it.name == prefs.getString("lastSport", null) } ?: Sport.BIKE
+        set(value) = prefs.edit { putString("lastSport", value.name) }
 
     /** Addresses of the sensors that were used last. */
     var sensors: Set<String>

@@ -1,5 +1,6 @@
 package io.github.jeroenzzx.salustua
 
+import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -7,6 +8,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.os.Handler
 import android.os.IBinder
@@ -16,6 +18,7 @@ import android.os.PowerManager
 /** Keeps measuring with the screen off. */
 class MeasureService : Service() {
     private var links: List<SensorLink>? = null
+    private var run: RunSensors? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private val handler = Handler(Looper.getMainLooper())
 
@@ -29,7 +32,7 @@ class MeasureService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startForeground(1, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        startForeground(1, notification(), serviceTypes())
         if (Recorder.live.value != null) {
             // Every start has to be answered with a notification.
             if (links == null) stopSelf()
@@ -38,9 +41,11 @@ class MeasureService : Service() {
         wakeLock = getSystemService(PowerManager::class.java)
             .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "salustua:measuring")
             .apply { acquire(6 * 60 * 60 * 1000L) }
-        Recorder.begin(this, Sport.valueOf(intent?.getStringExtra(SPORT) ?: Sport.BIKE.name))
+        val sport = Sport.valueOf(intent?.getStringExtra(SPORT) ?: Sport.BIKE.name)
+        Recorder.begin(this, sport)
         links = Recorder.chosen.map { SensorLink(this, it) }
         links?.forEach(SensorLink::open)
+        if (sport == Sport.RUNNING && mayLocate()) run = RunSensors(this).apply { open() }
         handler.postDelayed(keepDraft, 30_000)
         if (intent?.getBooleanExtra(DEMO, false) == true && BuildConfig.DEBUG) demo()
         return START_NOT_STICKY
@@ -49,9 +54,22 @@ class MeasureService : Service() {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         links?.forEach(SensorLink::close)
+        run?.close()
         Recorder.end(this)
         wakeLock?.takeIf { it.isHeld }?.release()
         super.onDestroy()
+    }
+
+    private fun may(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+
+    private fun mayLocate() = may(Manifest.permission.ACCESS_FINE_LOCATION)
+
+    /** Android refuses a type without the permission that goes with it. */
+    private fun serviceTypes(): Int {
+        var types = 0
+        if (may(Manifest.permission.BLUETOOTH_CONNECT)) types = ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+        if (mayLocate()) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+        return types
     }
 
     /** Made-up packets, for the emulator, which has no Bluetooth sensors. */

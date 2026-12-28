@@ -6,20 +6,21 @@ import android.content.Context
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.Checkbox
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -30,11 +31,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.delay
 
@@ -43,60 +44,58 @@ private val NEEDED = arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permis
 private fun Context.bluetoothAllowed() =
     NEEDED.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
 
+private fun Context.may(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
+
 @Composable
-fun HomeScreen(
-    workouts: List<Workout>,
-    onProfile: () -> Unit,
-    onEnterRowing: () -> Unit,
-    onOpen: (Long) -> Unit,
-) = Page {
+fun TrainScreen(onEnterRowing: () -> Unit) = Page(stringResource(R.string.train)) {
     val context = LocalContext.current
+    val app = context.app
     var allowed by remember { mutableStateOf(context.bluetoothAllowed()) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
         allowed = context.bluetoothAllowed()
     }
+    val workouts by app.workouts.all.collectAsStateWithLifecycle()
+    var blocked by remember { mutableStateOf(false) }
+    LaunchedEffect(workouts) { blocked = app.health.blocked() }
     LifecycleResumeEffect(Unit) {
         allowed = context.bluetoothAllowed()
         onPauseOrDispose {}
     }
 
-    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        Text(stringResource(R.string.app_name), style = MaterialTheme.typography.headlineMedium)
-        TextButton(onProfile) { Text(stringResource(R.string.profile)) }
+    if (blocked) {
+        Panel(stringResource(R.string.health_title)) {
+            Text(stringResource(R.string.health_blocked))
+            val allow = rememberHealthAction(HealthStore.ALL) {
+                app.health.sync()
+                blocked = app.health.blocked()
+            }
+            SecondaryButton(stringResource(R.string.allow), allow)
+        }
     }
     if (allowed) {
         StartWorkout()
     } else {
-        Text(stringResource(R.string.allow_intro))
-        Button({ ask.launch(NEEDED + Manifest.permission.POST_NOTIFICATIONS) }) { Text(stringResource(R.string.allow)) }
-    }
-    TextButton(onEnterRowing) { Text(stringResource(R.string.enter_rowing)) }
-
-    Text(stringResource(R.string.history), style = MaterialTheme.typography.titleLarge)
-    if (workouts.isEmpty()) Text(stringResource(R.string.history_empty))
-    workouts.forEach { workout ->
-        Card({ onOpen(workout.id) }, Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp)) {
-                Text(stringResource(workout.sport.title), style = MaterialTheme.typography.titleMedium)
-                Text(dateText(workout.start), style = MaterialTheme.typography.bodyMedium)
-                Text(
-                    listOfNotNull(
-                        durationText(workout.seconds),
-                        workout.heartRate.average()?.let { stringResource(R.string.bpm, it) },
-                        workout.rowing?.let { stringResource(R.string.strokes_count, it.strokes) },
-                        workout.kcal?.let { stringResource(R.string.kcal, it) },
-                    ).joinToString(" · "),
-                )
-            }
+        Panel {
+            Text(stringResource(R.string.allow_intro))
+            PrimaryButton(stringResource(R.string.allow), { ask.launch(NEEDED + Manifest.permission.POST_NOTIFICATIONS) })
         }
     }
+    QuietButton(stringResource(R.string.enter_rowing), onEnterRowing)
 }
+
+private val Sport.icon
+    get() = when (this) {
+        Sport.BIKE -> Icons.Bike
+        Sport.ROWING -> Icons.Waves
+        else -> Icons.Route
+    }
 
 @Composable
 private fun StartWorkout() {
     val context = LocalContext.current
     val settings = context.app.settings
     val owner = LocalLifecycleOwner.current
+    var sport by remember { mutableStateOf(settings.lastSport) }
     var found by remember { mutableStateOf(emptyList<Found>()) }
     var chosen by remember { mutableStateOf(settings.sensors) }
     var bluetoothOn by remember { mutableStateOf(true) }
@@ -112,53 +111,106 @@ private fun StartWorkout() {
         }
     }
 
-    fun start(sport: Sport, demo: Boolean = false) {
+    fun start(demo: Boolean = false) {
         Recorder.chosen = found.filter { it.device.address in chosen }.map { it.device }
         MeasureService.start(context, sport, demo)
     }
 
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Sport.entries.forEach { sport ->
-            Button({ start(sport) }, Modifier.weight(1f).heightIn(min = 72.dp)) {
-                Text(stringResource(sport.title), style = MaterialTheme.typography.titleMedium)
+    var refused by remember { mutableStateOf(false) }
+    val askPlace = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        if (it[Manifest.permission.ACCESS_FINE_LOCATION] == true) start() else refused = true
+    }
+
+    Panel {
+        listOf(Sport.BIKE, Sport.ROWING, Sport.RUNNING).forEachIndexed { index, option ->
+            if (index > 0) Hairline()
+            ChoiceRow(stringResource(option.title), sport == option, option.icon) {
+                sport = option
+                settings.lastSport = option
+            }
+        }
+        if (refused) Text(stringResource(R.string.place_refused), color = MaterialTheme.colorScheme.error)
+        PrimaryButton(
+            stringResource(R.string.start),
+            {
+                if (sport == Sport.RUNNING && !context.may(Manifest.permission.ACCESS_FINE_LOCATION)) {
+                    askPlace.launch(
+                        arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
+                    )
+                } else {
+                    start()
+                }
+            },
+            Modifier.fillMaxWidth(),
+        )
+        if (BuildConfig.DEBUG) QuietButton("Demo", { start(demo = true) })
+    }
+
+    Panel(stringResource(R.string.sensors)) {
+        val ready = found.count { it.device.address in chosen }
+        Text(
+            when {
+                !bluetoothOn -> stringResource(R.string.bluetooth_off)
+                chosen.isNotEmpty() && ready == chosen.size -> stringResource(R.string.sensors_ready)
+                chosen.isNotEmpty() -> stringResource(R.string.sensors_missing, chosen.size - ready)
+                else -> stringResource(R.string.searching)
+            },
+            color = Fold.Quiet,
+        )
+        var all by remember { mutableStateOf(false) }
+        // The neighbours' televisions are only shown when asked for.
+        found.filter { all || it.likely || it.device.address in chosen }.forEach { sensor ->
+            val address = sensor.device.address
+            Hairline()
+            ToggleRow(sensor.name, address in chosen) {
+                chosen = if (it) chosen + address else chosen - address
+                settings.sensors = chosen
+            }
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            QuietButton(stringResource(if (all) R.string.show_likely else R.string.show_all), { all = !all })
+            if (chosen.isNotEmpty()) {
+                QuietButton(stringResource(R.string.forget_sensors), {
+                    chosen = emptySet()
+                    settings.sensors = chosen
+                })
             }
         }
     }
-    if (BuildConfig.DEBUG) OutlinedButton({ start(Sport.ROWING, demo = true) }) { Text("Demo") }
+}
 
-    Text(stringResource(R.string.sensors), style = MaterialTheme.typography.titleLarge)
-    val ready = found.count { it.device.address in chosen }
-    Text(
-        when {
-            !bluetoothOn -> stringResource(R.string.bluetooth_off)
-            chosen.isNotEmpty() && ready == chosen.size -> stringResource(R.string.sensors_ready)
-            chosen.isNotEmpty() -> stringResource(R.string.sensors_missing, chosen.size - ready)
-            else -> stringResource(R.string.searching)
-        },
-    )
-    var all by remember { mutableStateOf(false) }
-    // The neighbours' televisions are only shown when asked for.
-    found.filter { all || it.likely || it.device.address in chosen }.forEach { sensor ->
-        val address = sensor.device.address
-        Row(
-            Modifier.fillMaxWidth().toggleable(address in chosen, role = Role.Checkbox) {
-                chosen = if (it) chosen + address else chosen - address
-                settings.sensors = chosen
-            }.padding(vertical = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Checkbox(address in chosen, onCheckedChange = null)
-            Text(sensor.name)
-        }
+/** Lazy, since an import can bring in hundreds. */
+@Composable
+fun HistoryScreen(workouts: List<Workout>, onOpen: (Long) -> Unit) = LazyColumn(
+    Modifier.fillMaxSize().navigationBarsPadding(),
+    contentPadding = PaddingValues(20.dp, 24.dp, 20.dp, 96.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+) {
+    val width = Modifier.widthIn(max = 640.dp).fillMaxWidth()
+    item {
+        Text(
+            stringResource(R.string.history), width.padding(bottom = 12.dp),
+            style = MaterialTheme.typography.headlineMedium,
+        )
+        if (workouts.isEmpty()) Text(stringResource(R.string.history_empty), width, color = Fold.Quiet)
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        TextButton({ all = !all }) { Text(stringResource(if (all) R.string.show_likely else R.string.show_all)) }
-        if (chosen.isNotEmpty()) {
-            TextButton({
-                chosen = emptySet()
-                settings.sensors = chosen
-            }) { Text(stringResource(R.string.forget_sensors)) }
+    items(workouts, key = { it.id }) { workout ->
+        Column(width.clickable { onOpen(workout.id) }.padding(vertical = 14.dp), Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                Text(stringResource(workout.sport.title), style = MaterialTheme.typography.titleMedium)
+                Text(dateText(workout.start), style = MaterialTheme.typography.bodySmall, color = Fold.Quiet)
+            }
+            Text(
+                listOfNotNull(
+                    durationText(workout.seconds),
+                    workout.metres?.takeIf { workout.rowing == null }?.let { distanceText(it) },
+                    workout.heartRate.average()?.let { stringResource(R.string.bpm, it) },
+                    workout.rowing?.let { stringResource(R.string.strokes_count, it.strokes) },
+                    workout.kcal?.let { stringResource(R.string.kcal, it) },
+                ).joinToString(" · "),
+                color = Fold.Quiet,
+            )
         }
+        Box(width) { Hairline() }
     }
 }

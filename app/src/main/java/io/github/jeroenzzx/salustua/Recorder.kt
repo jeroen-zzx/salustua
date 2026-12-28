@@ -12,6 +12,8 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
+enum class PlaceState { SEARCHING, VAGUE, GOOD, OFF }
+
 enum class LinkState { CONNECTING, CONNECTED, LOST, UNKNOWN }
 
 /** A workout being recorded, or one that ended and still has to be saved. */
@@ -19,6 +21,11 @@ data class Live(
     val workout: Workout,
     val running: Boolean = true,
     val pausedAt: Long? = null,
+    val autoPaused: Boolean = false,
+    val place: PlaceState = PlaceState.SEARCHING,
+    /** From the heights in the track to metres above the sea, and over how many readings that was averaged. */
+    val offset: Double = 0.0,
+    val offsets: Int = 0,
     val links: Map<String, LinkState> = emptyMap(),
 ) {
     /** As it would be when it ended at this moment. */
@@ -26,6 +33,12 @@ data class Live(
         workout
     } else {
         workout.copy(end = now, pauses = workout.pauses + listOfNotNull(pausedAt?.let { Pause(it, now) }))
+    }
+
+    /** Like [until], with the heights above the sea. */
+    fun settled(now: Long) = until(now).let { workout ->
+        if (!running || offsets == 0) workout
+        else workout.copy(track = workout.track.map { it.copy(alt = it.alt?.plus(offset)) })
     }
 }
 
@@ -54,16 +67,18 @@ object Recorder {
         saveDraft(context)
     }
 
-    fun pause() = state.update { if (it?.running == true && it.pausedAt == null) it.copy(pausedAt = now()) else it }
+    fun pause(from: Long = now(), auto: Boolean = false) = state.update {
+        if (it?.running == true && it.pausedAt == null) it.copy(pausedAt = from, autoPaused = auto) else it
+    }
 
     fun resume() = state.update { live ->
         val from = live?.pausedAt ?: return@update live
-        live.copy(pausedAt = null, workout = live.workout.copy(pauses = live.workout.pauses + Pause(from, now())))
+        live.copy(pausedAt = null, autoPaused = false, workout = live.workout.copy(pauses = live.workout.pauses + Pause(from, now())))
     }
 
     fun end(context: Context) {
         val live = state.value?.takeIf { it.running } ?: return
-        val workout = live.until(now())
+        val workout = live.settled(now())
         state.value = Live(workout, running = false)
         saveDraft(context)
         log("End: ${workout.heartRate.size} heart rates, ${workout.cadence.size} cadences in ${workout.seconds} s")
@@ -79,7 +94,7 @@ object Recorder {
     fun saveDraft(context: Context) {
         val live = state.value ?: return
         try {
-            draft(context).writeSafely(live.until(now()).toJson())
+            draft(context).writeSafely(live.settled(now()).toJson())
         } catch (e: Exception) {
             log("Draft not saved: $e")
         }
@@ -98,6 +113,17 @@ object Recorder {
     fun heartRate(value: Int) = add { it.copy(heartRate = it.heartRate + Reading(now(), value)) }
 
     fun cadence(value: Int) = add { it.copy(cadence = it.cadence + Reading(now(), value)) }
+
+    fun point(point: Point, barometer: Boolean) =
+        add { it.copy(track = it.track + point, barometer = barometer) }
+
+    fun place(place: PlaceState) = state.update { if (it?.place == place) it else it?.copy(place = place) }
+
+    fun altitudeOffset(offset: Double) = state.update {
+        it?.copy(offset = (it.offset * it.offsets + offset) / (it.offsets + 1), offsets = it.offsets + 1)
+    }
+
+    fun weather(weather: Weather) = state.update { it?.copy(workout = it.workout.copy(weather = weather)) }
 
     fun link(name: String, link: LinkState) {
         log("$name: $link")
