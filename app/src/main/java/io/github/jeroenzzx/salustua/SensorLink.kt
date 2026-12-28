@@ -1,0 +1,169 @@
+package io.github.jeroenzzx.salustua
+
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothGatt
+import android.bluetooth.BluetoothGattCallback
+import android.bluetooth.BluetoothGattCharacteristic
+import android.bluetooth.BluetoothGattDescriptor
+import android.bluetooth.BluetoothProfile
+import android.bluetooth.BluetoothStatusCodes
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import java.util.UUID
+
+/**
+ * The connection to one sensor. It listens to whatever known sensor the device turns out to have.
+ *
+ * Gadgetbridge may be connected to the same band. Android then shares one connection between both apps,
+ * so this never switches notifications off: that would switch them off for Gadgetbridge too.
+ */
+@SuppressLint("MissingPermission") // The screen only offers devices once the permission is there.
+class SensorLink(private val context: Context, private val device: BluetoothDevice) : BluetoothGattCallback() {
+    private val name = device.name ?: "?"
+    private val handler = Handler(Looper.getMainLooper()) // Also runs the callbacks, so all of this is one thread.
+    private val waiting = ArrayDeque<(BluetoothGatt) -> Boolean>()
+    private var busy = false
+    private var closed = false
+    private var gatt: BluetoothGatt? = null
+    private val cadence = CadenceMeter()
+
+    private val giveUpWaiting = Runnable {
+        Recorder.log("$name: no answer")
+        busy = false
+        next()
+    }
+
+    private val keepGoing = object : Runnable {
+        private var lastCount = -1
+
+        override fun run() {
+            val count = Recorder.measurement.value?.heartRate?.size ?: 0
+            // Without a single reading since the last time the band has probably stopped.
+            write(if (count == lastCount) Band.START else Band.CONTINUE)
+            lastCount = count
+            handler.postDelayed(this, 25_000)
+        }
+    }
+
+    fun open() {
+        if (closed) return
+        Recorder.link(name, LinkState.CONNECTING)
+        gatt = device.connectGatt(
+            context, false, this, BluetoothDevice.TRANSPORT_LE, BluetoothDevice.PHY_LE_1M_MASK, handler,
+        )
+    }
+
+    fun close() {
+        closed = true
+        handler.removeCallbacks(keepGoing)
+        waiting.clear()
+        if (has(Band.SERVICE)) write(Band.STOP)
+        handler.postDelayed({
+            handler.removeCallbacksAndMessages(null)
+            gatt?.disconnect()
+            gatt?.close()
+            gatt = null
+        }, 700)
+    }
+
+    private fun has(service: UUID) = gatt?.getService(service) != null
+
+    override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
+        Recorder.log("$name: connection state $newState, status $status")
+        if (closed) return
+        if (newState == BluetoothProfile.STATE_CONNECTED) {
+            gatt.discoverServices()
+        } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
+            handler.removeCallbacks(keepGoing)
+            handler.removeCallbacks(giveUpWaiting)
+            waiting.clear()
+            busy = false
+            gatt.close()
+            this.gatt = null
+            Recorder.link(name, LinkState.LOST)
+            handler.postDelayed(::open, 3_000)
+        }
+    }
+
+    override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
+        gatt.services.forEach { service ->
+            Recorder.log("$name: service ${service.uuid} with ${service.characteristics.map { it.uuid }}")
+        }
+        if (closed) return
+        val band = has(Band.SERVICE)
+        val known = listOf(
+            band && listen(Band.SERVICE, Band.NOTIFY),
+            // One source of heart rate is enough.
+            !band && listen(StandardHeartRate.SERVICE, StandardHeartRate.NOTIFY),
+            listen(CyclingSensor.SERVICE, CyclingSensor.NOTIFY),
+        ).any { it }
+        Recorder.link(name, if (known) LinkState.CONNECTED else LinkState.UNKNOWN)
+        if (band) {
+            write(Band.START)
+            handler.removeCallbacks(keepGoing)
+            handler.postDelayed(keepGoing, 25_000)
+        }
+    }
+
+    private fun listen(service: UUID, characteristic: UUID): Boolean {
+        val source = gatt?.getService(service)?.getCharacteristic(characteristic) ?: return false
+        val switch = source.getDescriptor(NOTIFY_SWITCH) ?: return false
+        enqueue {
+            it.setCharacteristicNotification(source, true) &&
+                it.writeDescriptor(switch, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) ==
+                BluetoothStatusCodes.SUCCESS
+        }
+        return true
+    }
+
+    private fun write(packet: ByteArray) = enqueue {
+        val target = it.getService(Band.SERVICE)?.getCharacteristic(Band.WRITE)
+        Recorder.log("$name: > ${packet.toHexString()}")
+        target != null && it.writeCharacteristic(target, packet, target.writeType) == BluetoothStatusCodes.SUCCESS
+    }
+
+    /** Bluetooth handles one request at a time. */
+    private fun enqueue(request: (BluetoothGatt) -> Boolean) {
+        waiting += request
+        next()
+    }
+
+    private fun next() {
+        val gatt = gatt ?: return
+        while (!busy) {
+            val request = waiting.removeFirstOrNull() ?: return
+            if (request(gatt)) {
+                busy = true
+                handler.postDelayed(giveUpWaiting, 5_000)
+            } else {
+                Recorder.log("$name: request refused")
+            }
+        }
+    }
+
+    private fun answered(status: Int) {
+        if (status != BluetoothGatt.GATT_SUCCESS) Recorder.log("$name: request failed, status $status")
+        handler.removeCallbacks(giveUpWaiting)
+        busy = false
+        next()
+    }
+
+    override fun onDescriptorWrite(gatt: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) =
+        answered(status)
+
+    override fun onCharacteristicWrite(gatt: BluetoothGatt, target: BluetoothGattCharacteristic, status: Int) =
+        answered(status)
+
+    override fun onCharacteristicChanged(gatt: BluetoothGatt, source: BluetoothGattCharacteristic, value: ByteArray) {
+        Recorder.log("$name: < ${value.toHexString()}")
+        when (source.uuid) {
+            Band.NOTIFY -> Band.heartRate(value)?.let(Recorder::heartRate)
+            StandardHeartRate.NOTIFY -> StandardHeartRate.heartRate(value)?.let(Recorder::heartRate)
+            CyclingSensor.NOTIFY -> CyclingSensor.crank(value)
+                ?.let { cadence.update(it, System.currentTimeMillis()) }
+                ?.let(Recorder::cadence)
+        }
+    }
+}

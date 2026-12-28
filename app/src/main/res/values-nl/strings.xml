@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="title">Sensortest</string>
+    <string name="allow_intro">Om je bandje en cadanssensor te vinden heeft Salustua toegang tot apparaten in de buurt nodig.</string>
+    <string name="allow">Toestaan</string>
+    <string name="bluetooth_off">Bluetooth staat uit. Zet het aan om sensoren te vinden.</string>
+    <string name="choose">1. Kies je sensoren</string>
+    <string name="searching">Zoeken… Draai de trappers rond om de cadanssensor wakker te maken.</string>
+    <string name="connected_elsewhere">Al verbonden met deze telefoon</string>
+    <string name="start">Meting starten</string>
+    <string name="stop">Meting stoppen</string>
+    <string name="measuring">2. Meting loopt</string>
+    <string name="last">2. Laatste meting</string>
+    <string name="heart_rate">Hartslag</string>
+    <string name="cadence">Cadans</string>
+    <string name="stats">%1$d metingen, gemiddeld %2$d, langste gat %3$d s</string>
+    <string name="no_readings">Nog geen metingen</string>
+    <string name="duration">Duur %1$s</string>
+    <string name="state_connecting">verbinden</string>
+    <string name="state_connected">verbonden</string>
+    <string name="state_lost">weggevallen, probeert opnieuw</string>
+    <string name="state_unknown">verbonden, maar geen bekende sensor gevonden</string>
+    <string name="share_log">Logboek delen</string>
+    <string name="share_note">In het logboek staan de metingen en de namen van de gekozen sensoren, geen Bluetooth-adressen.</string>
+    <string name="health_title">3. Opslaan in Health Connect</string>
+    <string name="health_note">Slaat de laatste meting op als training. Health Sync kan die doorsturen naar Strava.</string>
+    <string name="as_bike">Als hometrainer</string>
+    <string name="as_rowing">Als roeien</string>
+    <string name="health_saved">Opgeslagen in Health Connect</string>
+    <string name="health_denied">Health Connect gaf geen toestemming</string>
+    <string name="health_missing">Health Connect is niet beschikbaar op deze telefoon</string>
+    <string name="health_failed">Opslaan mislukt: %1$s</string>
+    <string name="channel">Meting</string>
+    <string name="notification">Meting loopt</string>
+    <string name="privacy">Salustua slaat je trainingen, met de gemeten hartslag en cadans, op in Health Connect. Dat gebeurt alleen als je daarom vraagt. De app heeft geen internettoegang.</string>
+</resources>

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">Salustua</string>
+    <string name="title">Sensor test</string>
+    <string name="allow_intro">To find your band and cadence sensor, Salustua needs access to nearby devices.</string>
+    <string name="allow">Allow</string>
+    <string name="bluetooth_off">Bluetooth is off. Turn it on to find sensors.</string>
+    <string name="choose">1. Choose your sensors</string>
+    <string name="searching">Searching… Turn the pedals to wake the cadence sensor.</string>
+    <string name="connected_elsewhere">Already connected to this phone</string>
+    <string name="start">Start measuring</string>
+    <string name="stop">Stop measuring</string>
+    <string name="measuring">2. Measuring</string>
+    <string name="last">2. Last measurement</string>
+    <string name="heart_rate">Heart rate</string>
+    <string name="cadence">Cadence</string>
+    <string name="stats">%1$d readings, average %2$d, longest gap %3$d s</string>
+    <string name="no_readings">No readings yet</string>
+    <string name="duration">Duration %1$s</string>
+    <string name="state_connecting">connecting</string>
+    <string name="state_connected">connected</string>
+    <string name="state_lost">lost, trying again</string>
+    <string name="state_unknown">connected, but no known sensor in it</string>
+    <string name="share_log">Share log</string>
+    <string name="share_note">The log holds the readings and the names of the chosen sensors, no Bluetooth addresses.</string>
+    <string name="health_title">3. Save to Health Connect</string>
+    <string name="health_note">Saves the last measurement as a workout. Health Sync may pass it on to Strava.</string>
+    <string name="as_bike">As exercise bike</string>
+    <string name="as_rowing">As rowing</string>
+    <string name="health_saved">Saved to Health Connect</string>
+    <string name="health_denied">Health Connect did not give permission</string>
+    <string name="health_missing">Health Connect is not available on this phone</string>
+    <string name="health_failed">Saving failed: %1$s</string>
+    <string name="channel">Measurement</string>
+    <string name="notification">Measurement running</string>
+    <string name="privacy">Salustua saves your workouts and the heart rate and cadence measured during them to Health Connect, only when you ask for it. The app has no internet access.</string>
+</resources>
