@@ -68,7 +68,7 @@ jobs:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           SALUSTUA_KEYSTORE: ${{ runner.temp }}/release.jks
           SALUSTUA_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          SALUSTUA_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          SALUSTUA_KEY_ALIAS: salustua
           SALUSTUA_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           test -n "$KEYSTORE_BASE64" || { echo "The signing secrets are missing"; exit 1; }
