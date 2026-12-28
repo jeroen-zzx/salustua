@@ -71,7 +71,7 @@ class Settings(context: Context) {
     private val profileState = MutableStateFlow(load())
     val profile: StateFlow<Profile> = profileState
 
-    /** Workouts from this moment on go to Health Connect by themselves; null when that is off. */
+    /** Workouts that end after this moment go to Health Connect by themselves; null when that is off. */
     var autoHealthSince: Long?
         get() = prefs.getLong("autoHealthSince", 0).takeIf { it > 0 }
         set(value) = prefs.edit { if (value == null) remove("autoHealthSince") else putLong("autoHealthSince", value) }

@@ -42,7 +42,7 @@ class HealthStore(private val context: Context, private val workouts: WorkoutSto
         val since = settings.autoHealthSince ?: return@withLock
         try {
             if (!allowed(WRITE)) return@withLock
-            workouts.all.value.filter { it.start >= since && !it.inHealth }.forEach { save(it) }
+            workouts.all.value.filter { it.end >= since && !it.inHealth }.forEach { save(it) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
