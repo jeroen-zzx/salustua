@@ -3,6 +3,9 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
+// Release signing comes from the environment, so no key ever sits in the repository.
+val keystorePath = providers.environmentVariable("SALUSTUA_KEYSTORE").orNull?.takeIf(String::isNotBlank)
+
 android {
     namespace = "io.github.jeroenzzx.salustua"
     compileSdk {
@@ -17,12 +20,24 @@ android {
         versionName = "0.0.1"
     }
 
+    signingConfigs {
+        if (keystorePath != null) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = System.getenv("SALUSTUA_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("SALUSTUA_KEY_ALIAS")
+                keyPassword = System.getenv("SALUSTUA_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
         }
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
@@ -61,6 +76,12 @@ dependencies {
     implementation("androidx.health.connect:connect-client:1.1.0")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
+
+    constraints {
+        implementation("com.google.guava:guava:33.8.0-android") {
+            because("Health Connect brings an older one with a known flaw, GHSA-xxph-c9ww-hj94")
+        }
+    }
 
     testImplementation("junit:junit:4.13.2")
 }

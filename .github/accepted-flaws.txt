@@ -1,0 +1,2 @@
+# Known flaws to build with anyway, one ID per line, each with the reason after a '#'.
+# Only for a flaw that can't be used against this app and has no fixed version yet.
