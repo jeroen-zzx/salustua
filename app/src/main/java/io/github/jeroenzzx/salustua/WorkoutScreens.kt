@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -23,6 +25,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -84,13 +87,14 @@ private val LinkState.text
     }
 
 @Composable
-fun RecordingScreen(live: Live) = Page(
+fun RecordingScreen(live: Live, scroll: ScrollState = rememberScrollState()) = Page(
     stringResource(live.workout.sport.title) + when {
         live.autoPaused -> " · " + stringResource(R.string.auto_paused)
         live.pausedAt != null -> " · " + stringResource(R.string.paused)
         else -> ""
     },
     widest = 1100.dp,
+    scroll = scroll,
     bottom = {
         val context = LocalContext.current
         val paused = live.pausedAt != null
@@ -137,6 +141,10 @@ fun RecordingScreen(live: Live) = Page(
     if (workout.sport.phases) PhaseKeys(live, now)
     if (workout.sport == Sport.STRENGTH) LiftKeys(workout, now)
     if (workout.sport.racket) ScoreKeys(workout, workout.sport == Sport.PADEL && settings.goldenPoint)
+    if (settings.musicKeys) MusicKeys(workout.sport)
+    val scope = rememberCoroutineScope()
+    // Little is left of the screen next to a video, so that is for the meters.
+    if (!workout.sport.gps) VideoKeys { scope.launch { scroll.scrollTo(0) } }
     Panel {
         Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
             QuietButton(stringResource(if (edit) R.string.done_editing else R.string.arrange), { edit = !edit })

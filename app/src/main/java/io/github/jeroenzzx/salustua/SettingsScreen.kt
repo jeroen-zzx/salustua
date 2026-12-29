@@ -30,7 +30,7 @@ import java.time.LocalDate
 
 /** The parts of the settings that are not about a sport. */
 private enum class General(val title: Int) {
-    SHARING(R.string.health_title), PRIVACY(R.string.privacy_title), LOOK(R.string.look_title), BACKUP(R.string.moving), LOG(R.string.log)
+    SHARING(R.string.health_title), PRIVACY(R.string.privacy_title), MEDIA(R.string.media_title), LOOK(R.string.look_title), BACKUP(R.string.moving), LOG(R.string.log)
 }
 
 /** Unfolded, something is always open on the right. */
@@ -77,6 +77,7 @@ fun SettingsScreen(part: String?, onPart: (String?) -> Unit) {
                     online = it
                 }
             }
+            General.MEDIA -> MediaSettings()
             General.LOOK -> LookSettings()
             General.BACKUP -> {
                 ByItself()

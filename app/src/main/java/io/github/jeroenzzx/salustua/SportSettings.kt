@@ -67,13 +67,14 @@ fun SportSettings(sport: Sport) {
         }
         else -> Unit
     }
+    PlaylistSettings(sport)
 }
 
 /** A switch that keeps its own place. */
 @Composable
-private fun Flag(title: Int, first: Boolean, onChange: (Boolean) -> Unit) {
+fun Flag(title: Int, first: Boolean, note: Int? = null, onChange: (Boolean) -> Unit) {
     var on by remember { mutableStateOf(first) }
-    ToggleRow(stringResource(title), on) {
+    ToggleRow(stringResource(title), on, note?.let { stringResource(it) }) {
         on = it
         onChange(it)
     }

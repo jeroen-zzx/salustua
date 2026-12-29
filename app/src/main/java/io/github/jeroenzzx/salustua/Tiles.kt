@@ -45,6 +45,12 @@ fun tilesFrom(text: String): List<Tile> = text.split(',').mapNotNull { part ->
 fun <T> List<T>.moved(from: Int, to: Int): List<T> =
     if (from == to || from !in indices) this else toMutableList().apply { add(to.coerceIn(0, size - 1), removeAt(from)) }
 
+/** Four for the small window: the first ones of the cover screen, with the phase in the last place once there is one. */
+fun List<Tile>.small(phase: Boolean): List<Meter> {
+    val first = map { it.meter }.filter { it != Meter.PHASE }
+    return if (phase) first.take(3) + Meter.PHASE else map { it.meter }.take(4)
+}
+
 /** What makes sense for a sport. */
 fun metersFor(sport: Sport): List<Meter> = Meter.entries.filter {
     when (it) {

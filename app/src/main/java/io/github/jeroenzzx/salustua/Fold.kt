@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
@@ -236,6 +237,12 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
     Alignment.Center,
 ) { Text(text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, color = Fold.Sand) }
 
+/** Level 2 with a picture instead of words. */
+@Composable
+fun IconKey(icon: ImageVector, about: String, modifier: Modifier = Modifier, onClick: () -> Unit) = Box(
+    modifier.height(56.dp).ring().face().clip(Fold.Corner).tapped(about, onClick), Alignment.Center,
+) { Icon(icon, null, Modifier.size(24.dp), Fold.Sand) }
+
 /** Level 3: nothing but the words. */
 @Composable
 fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) = TextButton(
@@ -370,6 +377,10 @@ object Icons {
         "M3 19a3 3 0 1 0 6 0a3 3 0 1 0-6 0", "M9 19h8.5a3.5 3.5 0 0 0 0-7h-11a3.5 3.5 0 0 1 0-7H15",
         "M15 5a3 3 0 1 0 6 0a3 3 0 1 0-6 0",
     )
+    val Play = lines("M7 4l13 8-13 8z")
+    val Pause = lines("M8 5v14", "M16 5v14")
+    val Previous = lines("M19 5v14L8 12z", "M5 5v14")
+    val Next = lines("M5 5v14l11-7z", "M19 5v14")
     val Bars = lines("M3 3v18h18", "M8 17v-3", "M13 17V5", "M18 17V9")
     val Person = lines("M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2", "M8 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0")
     val Sliders = lines("M21 5h-7M10 5H3M21 12h-9M8 12H3M21 19h-5M12 19H3M14 2v6M8 9v6M16 16v6")
@@ -462,12 +473,12 @@ fun Strip(title: String) =
 @Composable
 fun Page(
     title: String, widest: Dp = 640.dp, bottom: (@Composable RowScope.() -> Unit)? = null,
-    content: @Composable ColumnScope.() -> Unit,
+    scroll: ScrollState = rememberScrollState(), content: @Composable ColumnScope.() -> Unit,
 ) = Column(Modifier.fillMaxSize()) {
     val wide = isWide()
     if (!wide) Strip(title)
     Column(
-        Modifier.weight(1f).fillMaxWidth().imePadding().verticalScroll(rememberScrollState())
+        Modifier.weight(1f).fillMaxWidth().imePadding().verticalScroll(scroll)
             .then(if (bottom == null) Modifier.navigationBarsPadding().padding(bottom = 80.dp) else Modifier)
             .padding(start = 16.dp, end = 16.dp, top = if (wide) 28.dp else 16.dp, bottom = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

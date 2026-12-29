@@ -24,6 +24,7 @@ class SalustuaApp : Application() {
     val workouts by lazy { WorkoutStore(File(filesDir, "workouts")) }
     val health by lazy { HealthStore(this, workouts, settings) }
     val backup by lazy { AutoBackup(this) }
+    val music by lazy { Music(this) }
 
     /** What heart rates mean per sport, worked out again whenever a workout or setting changes. Empty without an age. */
     val limits: StateFlow<Map<Sport, Limits>> by lazy {
@@ -187,6 +188,30 @@ class Settings(private val app: Context) {
 
     fun speakTimer(sport: Sport, on: Boolean) = set("speakTimer", sport, on)
 
+    /** Keys for music on the screen of a workout. */
+    var musicKeys: Boolean
+        get() = flag("musicKeys", true)
+        set(value) = prefs.edit { putBoolean("musicKeys", value) }
+
+    /** Music and video wait along when a workout is paused by hand. */
+    var pauseMusic: Boolean
+        get() = flag("pauseMusic", false)
+        set(value) = prefs.edit { putBoolean("pauseMusic", value) }
+
+    /** Go on in a small window when another app comes up during a workout. */
+    var smallWindow: Boolean
+        get() = flag("smallWindow", false)
+        set(value) = prefs.edit { putBoolean("smallWindow", value) }
+
+    /** The chosen apps, or null when nothing was ever chosen. */
+    fun apps(kind: Kind): List<String>? = text("apps-${kind.name}")?.split(',')?.filter { it.isNotEmpty() }
+
+    fun apps(kind: Kind, ids: List<String>) = prefs.edit { putString("apps-${kind.name}", ids.joinToString(",")) }
+
+    fun musicLink(sport: Sport): String? = musicLink(text("music-${sport.name}"))
+
+    fun musicLink(sport: Sport, link: String?) = prefs.edit { putString("music-${sport.name}", link) }
+
     /** Map and weather. Off until asked for, since it tells others roughly where a run was. */
     var online: Boolean
         get() = flag("online", false)
@@ -249,8 +274,8 @@ class Settings(private val app: Context) {
     }
 
     private companion object {
-        val FLAGS = Regex("(shareRowingDistance|goldenPoint|(autoPause|speakSplits|speakTimer)(-[A-Z]+)?)")
-        val MOVES = Regex("(${FLAGS.pattern}|goalMinutes|goalWorkouts|restSeconds|lastSport|routines|lastRoutine|(heart|plan)-[A-Z]+|meters-[A-Z]+-(true|false))")
+        val FLAGS = Regex("(shareRowingDistance|goldenPoint|musicKeys|pauseMusic|smallWindow|(autoPause|speakSplits|speakTimer)(-[A-Z]+)?)")
+        val MOVES = Regex("(${FLAGS.pattern}|goalMinutes|goalWorkouts|restSeconds|lastSport|routines|lastRoutine|(heart|plan|music|apps)-[A-Z]+|meters-[A-Z]+-(true|false))")
     }
 
     private fun number(name: String) = prefs.getString(name, null)?.toDoubleOrNull()

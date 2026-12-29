@@ -1,5 +1,6 @@
 package io.github.jeroenzzx.salustua
 
+import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -14,10 +15,14 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 private fun ComponentActivity.show(content: @Composable () -> Unit) {
@@ -30,7 +35,22 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         hideFromRecents(app.settings.lock)
-        show { Screens() }
+        small = isInPictureInPictureMode
+        show {
+            // What was typed or opened is still there after the small window.
+            val holder = rememberSaveableStateHolder()
+            if (small) SmallBoard() else holder.SaveableStateProvider("screens") { Screens() }
+        }
+        lifecycleScope.launch {
+            Recorder.live.map { it?.running to it?.pausedAt }.distinctUntilChanged().collect { SmallWindow.prepare(this@MainActivity) }
+        }
+    }
+
+    private var small by mutableStateOf(false)
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean, newConfig: Configuration) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
+        small = isInPictureInPictureMode
     }
 
     override fun onStart() {

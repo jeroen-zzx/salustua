@@ -16,6 +16,8 @@ It records exercise bike, rowing, running, walking, cycling, tennis, padel and s
 - keeps sets, repetitions and weights of strength workouts, freely or along your own routines, and times the rest;
 - shows records and progress per sport;
 - gives advice on going all out today, from sleep, resting heart rate and recent training;
+- has keys for the music or podcast of any app, and with your permission shows which song plays;
+- opens a video app next to it on the unfolded screen, or goes on as a small window on top of any other app;
 - can be paused and stopped from its notification;
 - keeps the score in tennis and padel;
 - estimates power and distance for a rowing machine without a connection, from level, strokes and time;

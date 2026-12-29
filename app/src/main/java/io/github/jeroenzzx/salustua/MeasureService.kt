@@ -31,6 +31,8 @@ class MeasureService : Service() {
     private var step: Plan.Step? = null
     private var timer: IntervalTimer? = null
     private var restedAfter = 0L
+    private var still = false
+    private var musicWaits = false
     private var wakeLock: PowerManager.WakeLock? = null
     private val handler = Handler(Looper.getMainLooper())
 
@@ -48,6 +50,7 @@ class MeasureService : Service() {
             val live = Recorder.live.value?.takeIf { it.running } ?: return
             val now = System.currentTimeMillis()
             tell(live, now)
+            holdMusic(live)
             val speaks = app.settings.speakTimer(live.workout.sport)
             if (live.timer != timer) {
                 timer = live.timer
@@ -73,6 +76,19 @@ class MeasureService : Service() {
                 voice.buzz()
                 if (speaks) voice.say(getString(R.string.rest_over))
             }
+        }
+    }
+
+    /** Not when a run pauses by itself: nobody wants silence at every traffic light. */
+    private fun holdMusic(live: Live) {
+        val now = live.pausedAt != null && !live.autoPaused
+        if (now == still) return
+        still = now
+        if (now) {
+            musicWaits = app.settings.pauseMusic && app.music.pause()
+        } else if (musicWaits) {
+            musicWaits = false
+            app.music.play()
         }
     }
 
@@ -202,10 +218,8 @@ class MeasureService : Service() {
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
         )
 
-        fun button(action: String, title: Int) = Notification.Action.Builder(
-            null, getString(title),
-            PendingIntent.getService(this, 0, Intent(this, MeasureService::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE),
-        ).build()
+        fun button(action: String, title: Int) =
+            Notification.Action.Builder(null, getString(title), order(this, action)).build()
 
         val now = System.currentTimeMillis()
         val paused = live?.pausedAt != null
@@ -239,6 +253,13 @@ class MeasureService : Service() {
         private const val SPORT = "sport"
         private const val PAUSE = "io.github.jeroenzzx.salustua.PAUSE"
         private const val STOP = "io.github.jeroenzzx.salustua.STOP"
+
+        private fun order(context: Context, action: String) = PendingIntent.getService(
+            context, 0, Intent(context, MeasureService::class.java).setAction(action), PendingIntent.FLAG_IMMUTABLE,
+        )
+
+        /** Pauses, or goes on after a pause. */
+        fun pauseIntent(context: Context) = order(context, PAUSE)
 
         fun start(context: Context, sport: Sport, demo: Boolean = false) {
             context.startForegroundService(

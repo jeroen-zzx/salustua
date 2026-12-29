@@ -70,4 +70,27 @@ class WorkoutTest {
         assertTrue("<DistanceMeters>0</DistanceMeters>" in tcx)
         assertEquals(3, Regex("<Trackpoint>").findAll(tcx).count())
     }
+
+    @Test
+    fun `meters in the small window`() {
+        val usual = usualTiles(Sport.BIKE, false)
+        assertEquals(listOf(Meter.TIME, Meter.HEART, Meter.CADENCE, Meter.SPEED), usual.small(false))
+        assertEquals(listOf(Meter.TIME, Meter.HEART, Meter.CADENCE, Meter.PHASE), usual.small(true))
+        assertEquals(listOf(Meter.TIME, Meter.PHASE), listOf(Meter.PHASE, Meter.TIME).map { Tile(it, TileSize.SMALL) }.small(true))
+    }
+
+    @Test
+    fun `links to music`() {
+        assertEquals("https://open.spotify.com/playlist/abc?si=1", musicLink(" https://open.spotify.com/playlist/abc?si=1 "))
+        assertEquals("spotify:playlist:abc", musicLink("spotify:playlist:abc"))
+        listOf(null, "", "my list", "http://example.org/a", "file:///sdcard/a", "intent://a.b/c", "https://a.b/c d").forEach { assertNull(musicLink(it)) }
+    }
+
+    @Test
+    fun `place in a song`() {
+        fun song(speed: Float) = Song("a", "b", null, 10_000, 1_000, speed, 60_000, true)
+        assertEquals(15_000L, song(1f).position(6_000))
+        assertEquals(10_000L, song(0f).position(6_000))
+        assertEquals(60_000L, song(1f).position(900_000))
+    }
 }

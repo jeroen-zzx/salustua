@@ -22,8 +22,10 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -48,6 +50,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -59,6 +62,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
 
 val Meter.title
     get() = when (this) {
@@ -252,6 +256,59 @@ fun MeterBoard(live: Live, soFar: Workout, now: Long, tiles: List<Tile>, edit: B
                                     change(current.filter { it.meter != tile.meter })
                                 }
                             }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** All there is room for in the small window. The keys on it are drawn by Android. */
+@Composable
+fun SmallBoard() {
+    val live by Recorder.live.collectAsStateWithLifecycle()
+    val app = LocalContext.current.app
+    val limits by app.limits.collectAsStateWithLifecycle()
+    val profile by app.settings.profile.collectAsStateWithLifecycle()
+    val current = live
+    Box(Modifier.fillMaxSize().background(Fold.Obsidian).padding(10.dp, 6.dp), Alignment.Center) {
+        if (current?.running != true) {
+            Text(stringResource(if (current == null) R.string.app_name else R.string.small_done), textAlign = TextAlign.Center)
+            return@Box
+        }
+        var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+        LaunchedEffect(Unit) {
+            while (true) {
+                now = System.currentTimeMillis()
+                delay(500)
+            }
+        }
+        val workout = current.workout
+        val soFar = current.until(maxOf(now, workout.start))
+        val meters = remember(workout.sport, workout.marks.isEmpty()) {
+            app.settings.meters(workout.sport, false).small(workout.marks.isNotEmpty())
+        }
+        Column(Modifier.fillMaxSize()) {
+            meters.chunked(2).forEach { pair ->
+                Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
+                    pair.forEach { meter ->
+                        val left = current.timer?.takeIf { meter == Meter.PHASE }?.secondsLeft(current.moved(now))
+                        val shown = show(meter, current, soFar, now, profile, limits[workout.sport])
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                when {
+                                    left != null -> shown.value
+                                    meter == Meter.TIME && current.pausedAt != null -> stringResource(R.string.paused)
+                                    else -> stringResource(meter.title)
+                                },
+                                color = Fold.Quiet, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
+                            )
+                            BasicText(
+                                left?.let { durationText(it.toLong()) } ?: shown.value, Modifier.weight(1f), maxLines = 1, softWrap = false,
+                                style = MaterialTheme.typography.displayLarge.copy(color = Fold.Sand),
+                                autoSize = TextAutoSize.StepBased(13.sp, 84.sp, 1.sp),
+                            )
                         }
                     }
                 }
