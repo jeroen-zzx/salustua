@@ -27,6 +27,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -91,6 +92,16 @@ fun RecordingScreen(live: Live) = Page(
         else -> ""
     },
     widest = 1100.dp,
+    bottom = {
+        val context = LocalContext.current
+        val paused = live.pausedAt != null
+        val large = Modifier.weight(1f).heightIn(min = 60.dp)
+        SecondaryButton(
+            stringResource(if (paused) R.string.resume else R.string.pause),
+            { if (paused) Recorder.resume() else Recorder.pause() }, large,
+        )
+        PrimaryButton(stringResource(R.string.stop), { MeasureService.stop(context) }, large)
+    },
 ) {
     val context = LocalContext.current
     val settings = context.app.settings
@@ -107,7 +118,6 @@ fun RecordingScreen(live: Live) = Page(
         }
     }
     val workout = live.workout
-    val paused = live.pausedAt != null
     val soFar = live.until(maxOf(now, workout.start))
     val wide = isWide()
     var tiles by remember(workout.sport, wide) { mutableStateOf(settings.meters(workout.sport, wide)) }
@@ -127,14 +137,6 @@ fun RecordingScreen(live: Live) = Page(
     }
     if (workout.sport.phases) PhaseKeys(live)
     if (workout.sport.racket) ScoreKeys(workout, workout.sport == Sport.PADEL && settings.goldenPoint)
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        val large = Modifier.weight(1f).heightIn(min = 64.dp)
-        SecondaryButton(
-            stringResource(if (paused) R.string.resume else R.string.pause),
-            { if (paused) Recorder.resume() else Recorder.pause() }, large,
-        )
-        PrimaryButton(stringResource(R.string.stop), { MeasureService.stop(context) }, large)
-    }
     Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
         QuietButton(stringResource(if (edit) R.string.done_editing else R.string.arrange), { edit = !edit })
         if (Recorder.measureOxygen != null && !live.oxygenBusy) {
@@ -451,14 +453,24 @@ private fun Chart(title: Int, readings: List<Reading>, workout: Workout) {
                 val time = (workout.end - workout.start).coerceAtLeast(1).toFloat()
                 val range = (high - low).coerceAtLeast(10).toFloat()
                 val path = Path()
+                val under = Path()
                 var before: Reading? = null
                 readings.forEach { reading ->
                     val x = (reading.at - workout.start) / time * size.width
                     val y = size.height - (reading.value - low) / range * size.height
                     val last = before
-                    if (last == null || reading.at - last.at > 15_000) path.moveTo(x, y) else path.lineTo(x, y)
+                    if (last == null || reading.at - last.at > 15_000) {
+                        if (last != null) under.lineTo((last.at - workout.start) / time * size.width, size.height)
+                        path.moveTo(x, y)
+                        under.moveTo(x, size.height)
+                    } else {
+                        path.lineTo(x, y)
+                    }
+                    under.lineTo(x, y)
                     before = reading
                 }
+                before?.let { under.lineTo((it.at - workout.start) / time * size.width, size.height) }
+                drawPath(under, Brush.verticalGradient(listOf(Fold.Copper.copy(alpha = 0.45f), Fold.Copper.copy(alpha = 0.05f))))
                 for (line in 0..4) {
                     val y = size.height * line / 4
                     drawLine(Fold.Rim, Offset(0f, y), Offset(size.width, y))

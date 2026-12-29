@@ -8,6 +8,9 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -193,27 +196,37 @@ private fun StartWorkout() {
 
 /** Lazy, since an import can bring in hundreds. */
 @Composable
-fun HistoryScreen(workouts: List<Workout>, onOpen: (Long) -> Unit) = LazyColumn(
-    Modifier.fillMaxSize().navigationBarsPadding(),
-    contentPadding = PaddingValues(20.dp, 24.dp, 20.dp, 96.dp),
-    horizontalAlignment = Alignment.CenterHorizontally,
-) {
-    val width = Modifier.widthIn(max = 640.dp).fillMaxWidth()
-    item {
-        Text(
-            stringResource(R.string.history), width.padding(bottom = 12.dp),
-            style = MaterialTheme.typography.headlineMedium,
-        )
-        if (workouts.isEmpty()) Text(stringResource(R.string.history_empty), width, color = Fold.Quiet)
+fun HistoryScreen(workouts: List<Workout>, onOpen: (Long) -> Unit) = Column(Modifier.fillMaxSize()) {
+    val wide = isWide()
+    if (!wide) Strip(stringResource(R.string.history))
+    LazyColumn(
+        Modifier.weight(1f).fillMaxWidth().navigationBarsPadding(),
+        contentPadding = PaddingValues(16.dp, if (wide) 28.dp else 16.dp, 16.dp, 96.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        val width = Modifier.widthIn(max = 640.dp).fillMaxWidth()
+        if (wide) {
+            item { Text(stringResource(R.string.history), width, style = MaterialTheme.typography.headlineMedium) }
+        }
+        if (workouts.isEmpty()) item { Text(stringResource(R.string.history_empty), width, color = Fold.Quiet) }
+        items(workouts, key = { it.id }) { workout -> WorkoutRow(workout, width) { onOpen(workout.id) } }
     }
-    items(workouts, key = { it.id }) { workout ->
-        Column(width.clickable { onOpen(workout.id) }.padding(vertical = 14.dp), Arrangement.spacedBy(4.dp)) {
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                Text(stringResource(workout.sport.title), style = MaterialTheme.typography.titleMedium)
-                Text(dateText(workout.start), style = MaterialTheme.typography.bodySmall, color = Fold.Quiet)
-            }
-            Text(
-                listOfNotNull(
+}
+
+@Composable
+private fun WorkoutRow(workout: Workout, modifier: Modifier, onClick: () -> Unit) = Row(
+    modifier.glass().clip(Fold.Corner).clickable(onClick = onClick).padding(16.dp, 14.dp),
+    Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
+) {
+    Icon(workout.sport.icon, null, Modifier.size(22.dp), Fold.Amber)
+    Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Text(stringResource(workout.sport.title), style = MaterialTheme.typography.titleMedium)
+            Text(dateText(workout.start), style = MaterialTheme.typography.bodySmall, color = Fold.Quiet)
+        }
+        Text(
+            listOfNotNull(
                     durationText(workout.seconds),
                     workout.metres?.takeIf { workout.rowing == null }?.let { distanceText(it) },
                     workout.heartRate.average()?.let { stringResource(R.string.bpm, it) },
@@ -222,7 +235,5 @@ fun HistoryScreen(workouts: List<Workout>, onOpen: (Long) -> Unit) = LazyColumn(
                 ).joinToString(" · "),
                 color = Fold.Quiet,
             )
-        }
-        Box(width) { Hairline() }
     }
 }

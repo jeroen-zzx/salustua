@@ -222,4 +222,6 @@
     <string name="unlock">Unlock</string>
     <string name="unlock_title">Unlock Salustua</string>
     <string name="spoken_speed">%1$d kilometres, average %2$.0f kilometres per hour</string>
+    <string name="speed_unit">km/h</string>
+    <string name="daily_empty">Health Connect holds nothing of this yet. Switch on sharing with Health Connect in Samsung Health or Gadgetbridge.</string>
 </resources>

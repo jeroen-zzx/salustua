@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -320,7 +321,7 @@ private val DockGlass = HazeBlurStyle {
 
 @Composable
 private fun Dock(tabs: List<Tab>, chosen: Int, behind: HazeState, modifier: Modifier, onTab: (Int) -> Unit) = Row(
-    modifier.clip(RoundedCornerShape(10.dp)).hazeBlur(HazeInput.Sources(behind), DockGlass).glass(10.dp, clear = 0.62f, copperRim = true)
+    modifier.clip(RoundedCornerShape(10.dp)).hazeBlur(HazeInput.Sources(behind), DockGlass).glass(10.dp, clear = 0.5f, copperRim = true)
         .padding(horizontal = 6.dp),
 ) {
     tabs.forEachIndexed { index, tab ->
@@ -398,27 +399,40 @@ fun Shell(tabs: List<Tab>, chosen: Int, onTab: (Int) -> Unit, content: @Composab
         }
     }
 
+/** The title on a strip of glass under the copper, for the cover screen. */
+@Composable
+fun Strip(title: String) =
+    Row(Modifier.fillMaxWidth().glass(0.dp).padding(20.dp, 14.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+        Box(Modifier.size(6.dp).background(Fold.Amber, CircleShape))
+    }
+
 /**
  * One scrolling column, no wider than reads well, with room under it for the dock. On the cover screen the title is on
- * a strip of glass under the copper.
+ * a strip of glass under the copper. What is in [bottom] stays in sight below the column.
  */
 @Composable
-fun Page(title: String, widest: Dp = 640.dp, content: @Composable ColumnScope.() -> Unit) = Column(Modifier.fillMaxSize()) {
+fun Page(
+    title: String, widest: Dp = 640.dp, bottom: (@Composable RowScope.() -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit,
+) = Column(Modifier.fillMaxSize()) {
     val wide = isWide()
-    if (!wide) {
-        Row(Modifier.fillMaxWidth().glass(0.dp).padding(20.dp, 14.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-            Box(Modifier.size(6.dp).background(Fold.Amber, CircleShape))
-        }
-    }
+    if (!wide) Strip(title)
     Column(
-        Modifier.weight(1f).fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).navigationBarsPadding()
-            .padding(start = 16.dp, end = 16.dp, top = if (wide) 28.dp else 16.dp, bottom = 96.dp),
+        Modifier.weight(1f).fillMaxWidth().imePadding().verticalScroll(rememberScrollState())
+            .then(if (bottom == null) Modifier.navigationBarsPadding().padding(bottom = 80.dp) else Modifier)
+            .padding(start = 16.dp, end = 16.dp, top = if (wide) 28.dp else 16.dp, bottom = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.widthIn(max = widest).fillMaxWidth(), Arrangement.spacedBy(14.dp)) {
             if (wide) Text(title, style = MaterialTheme.typography.headlineMedium)
             content()
         }
+    }
+    if (bottom != null) {
+        Row(
+            Modifier.fillMaxWidth().glass(0.dp).navigationBarsPadding().padding(16.dp, 12.dp),
+            Arrangement.spacedBy(12.dp), content = bottom,
+        )
     }
 }

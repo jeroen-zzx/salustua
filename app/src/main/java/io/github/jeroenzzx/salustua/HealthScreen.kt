@@ -121,6 +121,9 @@ private fun Daily() {
             SecondaryButton(stringResource(R.string.allow), allow)
         }
     }
+    if (complete && days != null && found.all { it == Day(it.date) }) {
+        Panel(stringResource(R.string.daily)) { Text(stringResource(R.string.daily_empty), color = Fold.Quiet) }
+    }
     trouble?.let { Text(stringResource(R.string.health_failed, it), color = MaterialTheme.colorScheme.error) }
     DailyPanel(R.string.steps, found.map { it.steps }) { "%,d".format(it) }
     DailyPanel(R.string.sleep, found.map { it.sleepMinutes }) { "%d:%02d".format(it / 60, it % 60) }

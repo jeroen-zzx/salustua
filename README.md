@@ -2,13 +2,20 @@
 
 An open source sports app for Android, in the making. *Salus tua* is Latin for "your health".
 
-It records exercise bike, rowing and running workouts on the phone itself. It
+It records exercise bike, rowing, running, walking, cycling, tennis, padel and strength workouts on the phone itself. It
 
-- reads the live heart rate of an H59 band, also while Gadgetbridge is connected to it;
-- reads exercise bikes (cadence only), heart rate straps and cadence sensors that follow the Bluetooth standard;
+- reads heart rate, steps, battery and oxygen of an H59 band, also while Gadgetbridge is connected to it (measuring
+  oxygen on demand is a trial: the command comes from a related ring);
+- reads exercise bikes, heart rate straps and cadence sensors that follow the Bluetooth standard;
+- shows the meters you choose, in the size and order you choose, separately per sport and for a folded and an unfolded
+  screen;
+- marks phases such as warming up, jogging and sprinting, with time, distance and heart rate for each;
+- keeps the score in tennis and padel;
 - estimates power and distance for a rowing machine without a connection, from level, strokes and time;
-- follows a run by GPS, with pace, kilometre times that it can speak, climb by barometer and pausing by itself;
-- keeps a history with charts and routes;
+- follows a run, walk or ride by GPS, with pace, kilometre times that it can speak, climb by barometer and pausing by itself;
+- keeps a history with charts and routes, weekly goals and training load, next to steps, sleep, resting heart rate and
+  oxygen from Health Connect;
+- can be locked with a fingerprint, face or the phone's own lock;
 - hands workouts to Health Connect, from where an app such as Health Sync can pass them on to Strava;
 - imports GPX, TCX and FIT files and Strava exports, exports TCX, and makes backups.
 
@@ -22,7 +29,7 @@ warranty, and may change or stop at any time.
 
 - It is **not a medical device**. Heart rate comes from a cheap wrist sensor and can be wrong; never base health
   decisions on it.
-- Calories, power and rowing distance are estimates. GPS distance and climb have errors too.
+- Calories, power, oxygen, and the speed and distance of a rowing machine or exercise bike are estimates. GPS distance and climb have errors too.
 - Not affiliated with Gadgetbridge, Strava, Health Sync, Samsung, VirtuFit or any other brand named here.
 
 ## Installing
@@ -34,9 +41,18 @@ from the releases.
 
 `./gradlew :app:testDebugUnitTest :app:assemblePreview`, with JDK 17 and the Android SDK.
 
+## Security
+
+Every build, and once a week without one, looks up all libraries in the app at [osv.dev](https://osv.dev): a known flaw
+stops the release. A new or changed library also stops it, until it is accepted in `app/gradle.lockfile`. Another check
+looks for keys, passwords and personal data in the repository. Actions are pinned to an exact version, and the job that
+publishes runs none of the project's code.
+
 ## Credits and licence
 
 [AGPL-3.0](LICENSE). The protocol of the band was worked out from
 [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge) (AGPL-3.0). The icons follow [Lucide](https://lucide.dev)
-(ISC). Maps are © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, weather data by
+(ISC). The typeface is [Outfit](https://github.com/Outfitio/Outfit-Fonts) ([OFL](third_party/outfit/OFL.txt)), the
+blur behind the dock is [Haze](https://github.com/chrisbanes/haze) (Apache-2.0). The command to measure oxygen comes from
+[colmi_r02_client](https://github.com/tahnok/colmi_r02_client). Maps are © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, weather data by
 [Open-Meteo](https://open-meteo.com) (CC BY 4.0).

@@ -221,4 +221,6 @@
     <string name="unlock">Ontgrendelen</string>
     <string name="unlock_title">Salustua ontgrendelen</string>
     <string name="spoken_speed">%1$d kilometer, gemiddeld %2$.0f kilometer per uur</string>
+    <string name="speed_unit">km/u</string>
+    <string name="daily_empty">Health Connect heeft hier nog niets van. Zet in Samsung Health of Gadgetbridge het delen met Health Connect aan.</string>
 </resources>

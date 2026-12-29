@@ -106,10 +106,10 @@ private fun show(meter: Meter, live: Live, soFar: Workout, now: Long, profile: P
         Meter.TIME -> Shown(durationText(soFar.seconds))
         Meter.DISTANCE -> Shown(if (metres == null) "–" else "%.2f".format(metres / 1000.0), "km", guess)
         Meter.SPEED -> Shown(
-            workout.speed.fresh(now)?.let { "%.1f".format(it / 10.0) } ?: "–", "km/h", guess, workout.speed,
+            workout.speed.fresh(now)?.let { "%.1f".format(it / 10.0) } ?: "–", stringResource(R.string.speed_unit), guess, workout.speed,
         )
         Meter.AVERAGE_SPEED -> Shown(
-            if (metres == null || soFar.seconds < 5) "–" else "%.1f".format(metres * 3.6 / soFar.seconds), "km/h", guess,
+            if (metres == null || soFar.seconds < 5) "–" else "%.1f".format(metres * 3.6 / soFar.seconds), stringResource(R.string.speed_unit), guess,
         )
         Meter.PACE -> Shown(paceText(if (live.pausedAt != null) null else workout.paceNow(now)), "/km")
         Meter.AVERAGE_PACE ->
