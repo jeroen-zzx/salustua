@@ -57,6 +57,15 @@ class ImportTest {
     }
 
     @Test
+    fun `places that cannot exist are left out`() {
+        val odd = gpx.replaceFirst("lat=\"52.002\"", "lat=\"NaN\"")
+        val usual = readXml(gpx.byteInputStream()).single()
+        val run = readXml(odd.byteInputStream()).single()
+        assertEquals(usual.track.size - 1, run.track.size)
+        assertEquals(run, workoutFromJson(run.toJson()))
+    }
+
+    @Test
     fun `gpx with a pause between two parts`() {
         val run = readImport("run.gpx", gpx.byteInputStream()).workouts.single()
         assertEquals(Sport.RUNNING, run.sport)

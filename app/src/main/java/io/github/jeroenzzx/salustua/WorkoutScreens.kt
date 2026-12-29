@@ -156,6 +156,7 @@ fun RecordingScreen(live: Live) = Page(
                 color = Fold.Quiet,
             )
         }
+        if (live.lookingFor > 0) Text(stringResource(R.string.still_looking, live.lookingFor), color = Fold.Quiet)
         live.links.forEach { (name, link) ->
             val battery = live.battery[name]?.let { " · $it%" }.orEmpty()
             Text("$name: ${stringResource(link.text)}$battery", color = Fold.Quiet)

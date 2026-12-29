@@ -151,6 +151,11 @@ private class Collector(var sport: Sport = Sport.OTHER) {
         last = maxOf(last, at)
     }
 
+    /** Skips what is not a place on earth. */
+    fun place(at: Long, lat: Double, lon: Double, alt: Double?) {
+        if (lat in -90.0..90.0 && lon in -180.0..180.0) track += Point(at, lat, lon, alt?.takeIf(Double::isFinite))
+    }
+
     fun workout(): Workout? = if (last <= first) null else Workout(
         sport, first, last, pauses.filter { it.to > it.from }, heartRate, cadence,
         kcal = kcal.takeIf { it > 0 }, track = track,
@@ -232,7 +237,7 @@ fun readXml(stream: InputStream): List<Workout> {
             now.seen(time)
             val north = lat
             val east = lon
-            if (north != null && east != null) now.track += Point(time, north, east, alt)
+            if (north != null && east != null) now.place(time, north, east, alt)
             beats?.takeIf { it in 20..250 }?.let { now.heartRate += Reading(time, it) }
             turns?.takeIf { it > 0 }?.let { now.cadence += Reading(time, it) }
         }
@@ -309,7 +314,7 @@ fun readFit(bytes: ByteArray): Workout {
                 val lon = values[1]
                 val alt = (values[78] ?: values[2])?.let { it / 5.0 - 500 }
                 val turn = 180.0 / (1L shl 31)
-                if (lat != null && lon != null) now.track += Point(at, lat * turn, lon * turn, alt)
+                if (lat != null && lon != null) now.place(at, lat * turn, lon * turn, alt)
                 values[3]?.takeIf { it in 20..250 }?.let { now.heartRate += Reading(at, it.toInt()) }
                 values[4]?.takeIf { it > 0 }?.let { now.cadence += Reading(at, it.toInt()) }
                 values[5]?.let { now.metres = maxOf(now.metres, it / 100.0) }

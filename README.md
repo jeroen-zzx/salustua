@@ -15,6 +15,7 @@ It records exercise bike, rowing, running, walking, cycling, tennis, padel and s
 - follows a run, walk or ride by GPS, with pace, kilometre times that it can speak, climb by barometer and pausing by itself;
 - keeps a history with charts and routes, weekly goals and training load, next to steps, sleep, resting heart rate and
   oxygen from Health Connect;
+- lets you set the shine, the colour and how strongly the light follows the phone;
 - can be locked with a fingerprint, face or the phone's own lock;
 - hands workouts to Health Connect, from where an app such as Health Sync can pass them on to Strava;
 - imports GPX, TCX and FIT files and Strava exports, exports TCX, and makes backups.

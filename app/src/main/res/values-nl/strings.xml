@@ -28,6 +28,7 @@
     <string name="cadence">Cadans</string>
     <string name="average">Gemiddeld %1$d</string>
     <string name="chart_summary">Gemiddeld %1$d, laagste %2$d, hoogste %3$d</string>
+    <string name="still_looking">Zoekt nog naar %1$d van je sensoren. Draai de trappers rond om de fietssensor wakker te maken.</string>
     <string name="state_connecting">verbinden</string>
     <string name="state_connected">verbonden</string>
     <string name="state_lost">weggevallen, probeert opnieuw</string>
@@ -223,4 +224,24 @@
     <string name="spoken_speed">%1$d kilometer, gemiddeld %2$.0f kilometer per uur</string>
     <string name="speed_unit">km/u</string>
     <string name="daily_empty">Health Connect heeft hier nog niets van. Zet in Samsung Health of Gadgetbridge het delen met Health Connect aan.</string>
+    <string name="light_power">De glans staat stil, omdat je telefoon energie bespaart.</string>
+    <string name="light_animations">De glans staat stil, omdat animaties uitstaan in de instellingen van je telefoon.</string>
+    <string name="light_sensor">De glans staat stil, omdat deze telefoon niet kan meten hoe je hem houdt.</string>
+    <string name="look_title">Grafisch</string>
+    <string name="look_bronze">Glans van het brons</string>
+    <string name="look_glass">Glans van het matglas</string>
+    <string name="look_grain">Korrel</string>
+    <string name="look_colour">Kleur</string>
+    <string name="look_middle">Brons</string>
+    <string name="look_champagne">Champagne %1$d%%</string>
+    <string name="look_copper">Koper %1$d%%</string>
+    <string name="look_sideways">Kantelen links en rechts</string>
+    <string name="look_forward">Kantelen voor en achter</string>
+    <string name="look_line">Vorm van de bronzen lijn</string>
+    <string name="look_arc">Boog</string>
+    <string name="look_edge">Lichtrand</string>
+    <string name="look_strip">Lijst</string>
+    <string name="look_power">Blijf bewegen bij energiebesparing</string>
+    <string name="look_reset">Terug naar standaard</string>
+    <string name="look_percent">%1$d%%</string>
 </resources>

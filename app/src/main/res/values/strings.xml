@@ -29,6 +29,7 @@
     <string name="cadence">Cadence</string>
     <string name="average">Average %1$d</string>
     <string name="chart_summary">Average %1$d, lowest %2$d, highest %3$d</string>
+    <string name="still_looking">Still looking for %1$d of your sensors. Turn the pedals to wake the bike sensor.</string>
     <string name="state_connecting">connecting</string>
     <string name="state_connected">connected</string>
     <string name="state_lost">lost, trying again</string>
@@ -224,4 +225,24 @@
     <string name="spoken_speed">%1$d kilometres, average %2$.0f kilometres per hour</string>
     <string name="speed_unit">km/h</string>
     <string name="daily_empty">Health Connect holds nothing of this yet. Switch on sharing with Health Connect in Samsung Health or Gadgetbridge.</string>
+    <string name="light_power">The shine keeps still, because the phone is saving power.</string>
+    <string name="light_animations">The shine keeps still, because animations are switched off in the settings of the phone.</string>
+    <string name="light_sensor">The shine keeps still, because this phone cannot tell how it is held.</string>
+    <string name="look_title">Graphics</string>
+    <string name="look_bronze">Shine of the bronze</string>
+    <string name="look_glass">Shine of the frosted glass</string>
+    <string name="look_grain">Grain</string>
+    <string name="look_colour">Colour</string>
+    <string name="look_middle">Bronze</string>
+    <string name="look_champagne">Champagne %1$d%%</string>
+    <string name="look_copper">Copper %1$d%%</string>
+    <string name="look_sideways">Tilting left and right</string>
+    <string name="look_forward">Tilting away and back</string>
+    <string name="look_line">Shape of the bronze line</string>
+    <string name="look_arc">Curve</string>
+    <string name="look_edge">Lit edge</string>
+    <string name="look_strip">Strip</string>
+    <string name="look_power">Keep moving while saving power</string>
+    <string name="look_reset">Back to the standard</string>
+    <string name="look_percent">%1$d%%</string>
 </resources>

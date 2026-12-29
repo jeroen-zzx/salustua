@@ -53,31 +53,44 @@ import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.math.tan
 import kotlinx.coroutines.launch
 
 /*
- * FOLD SYSTEM 3.1: bronze and frosted glass, drawn by small programs on the graphics chip.
+ * FOLD SYSTEM 3.3: bronze and frosted glass, drawn by small programs on the graphics chip.
  *
  * There is one light and it is the sun. Its place in the sky follows from the time and the time zone, so no app has to
- * ask where the phone is. The sensors say how the phone is held, and together that gives the direction the light comes
- * from as seen by the screen. Everything made of glass or metal is lit from there; the black behind it and the text
- * never are.
+ * ask where the phone is. The sensors say how the phone is held. What a mirror shows also depends on the eye that looks
+ * into it, so the reflection follows from the sun and the eye together: it runs along as soon as the phone tilts, and it
+ * leans to the side of the sun. The black behind it and the text are never lit.
  *
  * The programs at the end are the same, letter for letter, as those in the design lab. Change them there first.
  */
 
-/** Where the light comes from: [at] is right (x) and up (y) along the screen, -1 to 1. [red], [green] and [blue] colour it. */
-class Light(val at: State<Offset>, private val sky: State<Sky>) {
+/** Why the light does not move along with the phone. */
+enum class Still { SAVING_POWER, ANIMATIONS_OFF, NO_SENSOR }
+
+/**
+ * Where the light comes from: [sun] is right (x) and up (y) along the screen, -1 to 1. [glint] is where its reflection
+ * went, measured the same way. [red], [green] and [blue] colour it.
+ */
+class Light(val sun: State<Offset>, val glint: State<Offset>, private val sky: State<Sky>, private val still: State<Still?>) {
+    val because get() = still.value
     val red get() = sky.value.red
     val green get() = sky.value.green
     val blue get() = sky.value.blue
 }
 
-val LocalLight = staticCompositionLocalOf { Light(mutableStateOf(AT_REST), mutableStateOf(Sky.NOON)) }
+val LocalLight = staticCompositionLocalOf {
+    Light(mutableStateOf(AT_REST), mutableStateOf(AT_REST * SUN_SHARE), mutableStateOf(Sky.NOON), mutableStateOf(null))
+}
 
 /** The light on a phone held half upright, under a high sun. */
 private val AT_REST = Offset(0f, 0.6f)
+
+/** How much of the reflection is set by the sun. The rest follows the hand. */
+private const val SUN_SHARE = 0.25f
 
 private const val THIRTY_TIMES_A_SECOND = 33_333
 private const val EVERY_MINUTE = 60_000L
@@ -87,25 +100,30 @@ private const val STILL = 0.004f
 
 /**
  * Listens only while the screen is in use. When the phone saves power, or animations are switched off in the settings,
- * the light keeps still.
+ * the light keeps still, and [Light.because] says why.
  */
 @Composable
-fun rememberLight(): Light {
+fun rememberLight(looks: LookStore): Light {
     val context = LocalContext.current
     var aim by remember { mutableStateOf(AT_REST) }
-    val shown = remember { Animatable(AT_REST, Offset.VectorConverter) }
+    var mirrored by remember { mutableStateOf(AT_REST * SUN_SHARE) }
+    val sun = remember { Animatable(aim, Offset.VectorConverter) }
+    val glint = remember { Animatable(mirrored, Offset.VectorConverter) }
+    val still = remember { mutableStateOf<Still?>(null) }
     val sky = remember { mutableStateOf(Sky.now()) }
     // The sensor speaks thirty times a second, the spring fills in the frames between.
     LaunchedEffect(Unit) {
-        snapshotFlow { aim }.collect { next ->
+        snapshotFlow { aim to mirrored }.collect { (from, to) ->
             // Started apart, because a spring that is taken over keeps its speed and one that is cancelled does not.
-            launch { shown.animateTo(next, spring(Spring.DampingRatioNoBouncy, stiffness = 60f)) }
+            launch { sun.animateTo(from, spring(Spring.DampingRatioNoBouncy, stiffness = 60f)) }
+            launch { glint.animateTo(to, spring(Spring.DampingRatioNoBouncy, stiffness = 120f)) }
         }
     }
-    LifecycleResumeEffect(Unit) {
+    LifecycleResumeEffect(looks.look.inPowerSave) {
         val sensors = context.getSystemService(SensorManager::class.java)
         val power = context.getSystemService(PowerManager::class.java)
         val turn = FloatArray(9)
+        val eye = Eye()
         var looked = 0L
         sky.value = Sky.now()
         val listener = object : SensorEventListener {
@@ -116,8 +134,14 @@ fun rememberLight(): Light {
                     sky.value = Sky.now()
                 }
                 SensorManager.getRotationMatrixFromVector(turn, event.values)
-                val next = seenBy(turn, sky.value, context.display.rotation)
-                if ((next - aim).getDistance() > STILL) aim = next
+                val rotation = context.display.rotation
+                val from = seenBy(turn, sky.value, rotation)
+                val seen = eye.seenBy(turn, rotation)
+                val to = Offset(seen.x * looks.look.sideways, seen.y * looks.look.forward) + from * SUN_SHARE
+                if ((from - aim).getDistance() > STILL || (to - mirrored).getDistance() > STILL) {
+                    aim = from
+                    mirrored = to
+                }
             }
 
             override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
@@ -127,10 +151,17 @@ fun rememberLight(): Light {
             sensors.unregisterListener(listener)
             val sensor = sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
             val moving = Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
-            if (sensor != null && moving && !power.isPowerSaveMode) {
+            still.value = when {
+                sensor == null -> Still.NO_SENSOR
+                power.isPowerSaveMode && !looks.look.inPowerSave -> Still.SAVING_POWER
+                !moving -> Still.ANIMATIONS_OFF
+                else -> null
+            }
+            if (sensor != null && still.value == null) {
                 sensors.registerListener(listener, sensor, THIRTY_TIMES_A_SECOND)
             } else {
                 aim = AT_REST
+                mirrored = AT_REST * SUN_SHARE
             }
         }
         val saving = object : BroadcastReceiver() {
@@ -145,7 +176,7 @@ fun rememberLight(): Light {
             context.unregisterReceiver(saving)
         }
     }
-    return remember { Light(shown.asState(), sky) }
+    return remember { Light(sun.asState(), glint.asState(), sky, still) }
 }
 
 /** The light of [sky] along the sides of the screen. [turn] is the matrix Android makes of the rotation sensor. */
@@ -154,6 +185,41 @@ fun seenBy(turn: FloatArray, sky: Sky, rotation: Int): Offset = onScreen(
     turn[1] * sky.east + turn[4] * sky.north + turn[7] * sky.up,
     rotation,
 )
+
+/**
+ * The eye of whoever holds the phone. It looks straight at the screen and stays where it is when the phone tilts, which
+ * is what makes a reflection run. Turned away further than [LEASH], for instance by walking around, it comes along.
+ */
+class Eye {
+    /** East, north and up. */
+    private var place: FloatArray? = null
+
+    /** Where the eye is along the sides of the screen, for a phone held as in [turn]. */
+    fun seenBy(turn: FloatArray, rotation: Int): Offset {
+        val face = floatArrayOf(turn[2], turn[5], turn[8])
+        val eye = place ?: face
+        val ahead = eye[0] * face[0] + eye[1] * face[1] + eye[2] * face[2]
+        val now = if (ahead >= cos(LEASH)) {
+            eye
+        } else {
+            val aside = FloatArray(3) { eye[it] - face[it] * ahead }
+            val length = sqrt(aside[0] * aside[0] + aside[1] * aside[1] + aside[2] * aside[2])
+            // Turned exactly away there is no nearest side, so it starts anew.
+            if (length < 0.001f) face else FloatArray(3) { face[it] * cos(LEASH) + aside[it] / length * sin(LEASH) }
+        }
+        place = now
+        return onScreen(
+            turn[0] * now[0] + turn[3] * now[1] + turn[6] * now[2],
+            turn[1] * now[0] + turn[4] * now[1] + turn[7] * now[2],
+            rotation,
+        )
+    }
+
+    private companion object {
+        /** Thirty-five degrees. */
+        const val LEASH = 0.611f
+    }
+}
 
 /** From the sides of the phone to the sides of the picture, which turns along when the phone is on its side. */
 fun onScreen(x: Float, y: Float, rotation: Int) = when (rotation) {
@@ -234,20 +300,6 @@ fun placeOf(zone: TimeZone): Pair<Double, Double> {
 
 // The materials ------------------------------------------------------------------------------------------------------
 
-/** What the bronze behind the glass looks like: a long curve, a lit edge, or a narrow strip. */
-enum class Line { ARC, EDGE, STRIP }
-
-/** The line that is shown everywhere. */
-val LINE = Line.ARC
-
-/** How strong the bronze and the glass shine, and how coarse the grain is. One is the norm of the design. */
-private const val BRONZE_GAIN = 1f
-private const val GLASS_GAIN = 1f
-private const val GRAIN_GAIN = 1f
-
-/** From -1, champagne, to 1, copper. */
-private const val WARMTH = 0f
-
 /** Android draws with programs like these from version 13. Before that a plain [stand] takes their place. */
 private class Shade(program: String, stand: Brush) {
     private val shader = if (Build.VERSION.SDK_INT >= 33) RuntimeShader(program) else null
@@ -272,6 +324,7 @@ private class Shade(program: String, stand: Brush) {
  */
 private fun Modifier.lit(program: String, corner: Dp, stand: Brush, more: Shade.() -> Unit = {}): Modifier = composed {
     val light = LocalLight.current
+    val looks = LocalLooks.current
     val window = LocalWindowInfo.current.containerSize
     var place by remember { mutableStateOf(Offset.Zero) }
     onGloballyPositioned { place = it.positionInRoot() }.drawWithCache {
@@ -282,12 +335,15 @@ private fun Modifier.lit(program: String, corner: Dp, stand: Brush, more: Shade.
         shade.set("uDp", density)
         shade.set("uRadius", radius)
         shade.set("uWide", if (window.width.toDp() >= 600.dp) 1f else 0f)
-        shade.set("uLine", LINE.ordinal.toFloat())
-        shade.set("uWarm", WARMTH)
-        shade.set("uGain", BRONZE_GAIN, GLASS_GAIN, GRAIN_GAIN)
         onDrawBehind {
-            val at = light.at.value
-            shade.set("uSun", at.x, at.y)
+            val look = looks.look
+            shade.set("uLine", look.line.ordinal.toFloat())
+            shade.set("uWarm", look.warmth)
+            shade.set("uGain", look.bronze, look.glass, look.grain)
+            val sun = light.sun.value
+            val glint = light.glint.value
+            shade.set("uSun", sun.x, sun.y)
+            shade.set("uGlint", glint.x, glint.y)
             shade.set("uLamp", light.red, light.green, light.blue)
             shade.set("uOrigin", place.x, place.y)
             shade.more()
@@ -423,11 +479,12 @@ private const val ZONE_PLACES =
 // The programs --------------------------------------------------------------------------------------------------------
 
 private const val LIB = """
-// FOLD SYSTEM 3.1 - gedeelde materiaalbibliotheek (AGSL / SkSL / GLSL via prelude)
+// FOLD SYSTEM 3.3 - gedeelde materiaalbibliotheek (AGSL / SkSL / GLSL via prelude)
 uniform float2 uOrigin;  // linkerbovenhoek van dit component in het venster (px)
 uniform float2 uSize;    // afmeting van dit component (px)
 uniform float2 uWindow;  // afmeting van het venster (px)
 uniform float2 uSun;     // richting van het licht op het scherm: x naar rechts, y omhoog, -1..1
+uniform float2 uGlint;   // weerspiegeling: oog en zon samen, reageert direct op kantelen
 uniform float3 uLamp;    // kleur en sterkte van het licht; middag = 1, 1, 1
 uniform float  uDp;      // pixels per dp
 uniform float  uRadius;  // hoekafronding (px)
@@ -461,14 +518,21 @@ float3 bronzeRamp(float t) {
   return c * float3(1.0, 1.0 - 0.09 * uWarm, 1.0 - 0.24 * uWarm);
 }
 
-// Verschuiving van de lichtbaan. y = 0.6 is een telefoon die je half rechtop houdt.
-float swing() { return (uSun.y - 0.6) * 1.49 - uSun.x * 1.10; }
+// Verschuiving van de lichtbaan. Een staand onderdeel volgt vooral voor en achter,
+// een liggend onderdeel vooral links en rechts. Zo staat nooit alles tegelijk stil.
+float swing(float upright) {
+  return 2.0 * ((uGlint.y - 0.15) * mix(0.85, 1.0, upright) - uGlint.x * mix(1.0, 0.6, upright));
+}
+
+// De omgeving herhaalt zich, zonder naad.
+float around(float u) { return u - 1.9 * floor(u / 1.9 + 0.5); }
 
 // Wat het metaal weerspiegelt: een donkere omgeving met drie lichtvlakken, die zich
 // herhaalt. Zo valt er in elke stand ergens licht op het brons.
-float studio(float x) {
-  float u = x - 1.9 * floor(x / 1.9 + 0.5);
-  return 0.08 + 0.92 * lobe(u, 0.24) + 0.42 * lobe(u - 0.62, 0.10) + 0.26 * lobe(u + 0.74, 0.30);
+float studio(float u) {
+  return 0.08 + 0.92 * lobe(around(u), 0.24)
+              + 0.42 * lobe(around(u - 0.62), 0.10)
+              + 0.26 * lobe(around(u + 0.74), 0.30);
 }
 
 // Bronzen lijn in het venster. soft = 0 is scherp; groter = gezien door matglas.
@@ -481,7 +545,7 @@ float bronzeLine(float2 p, float soft) {
   if (uLine > 0.5) { x0 = 0.0; dx = 0.0; }
   float slope = dx * ds * uWindow.x / uWindow.y;
   float d = (p.x - (x0 + dx * s) * uWindow.x) / sqrt(1.0 + slope * slope);
-  float u = (a - 0.40) * 1.45 + slope * 0.22 + swing();
+  float u = (a - 0.40) * 1.45 + slope * 0.22 + swing(1.0);
   float e = studio(u) * uGain.x;
   float w = (uLine > 0.5 ? 1.6 : 1.0 + 1.5 * lobe(u, 0.45)) * uDp;
   float sw = w + soft;
@@ -505,6 +569,15 @@ half4 main(float2 fragCoord) {
   float2 p = fragCoord + uOrigin;
   float t = bronzeLine(p, 0.0);
   float3 c = float3(0.039, 0.039, 0.047) + bronzeRamp(t) * uLamp * smoothstep(0.0, 0.30, t);
+  // De lijst: een smalle strook langs de rand, links of op het coverscherm bovenaan.
+  float2 at = uWide > 0.5 ? p : p.yx;
+  float width = (uWide > 0.5 ? 9.0 : 7.0) * uDp;
+  if (uLine > 1.5 && at.x < width) {
+    float far = uWide > 0.5 ? uWindow.y : uWindow.x;
+    float v = 0.14 + 0.74 * studio((at.y / far - 0.40) * 1.45 + swing(uWide)) * uGain.x;
+    float lip = max(1.0 - at.x / uDp, 1.0 - (width - at.x) / uDp);
+    c = bronzeRamp(v + 0.12 * max(lip, 0.0)) * uLamp;
+  }
   return half4(half3(c + dither(p)), 1.0);
 }
 """
@@ -520,20 +593,21 @@ half4 main(float2 fragCoord) {
   float mask = 1.0 - smoothstep(-0.6, 0.6, sd);
 
   // 1. Doorgelaten licht: het brons achter het glas, breed uitgesmeerd.
-  float t = bronzeLine(p, 20.0 * uDp);
+  // Nooit sterker dan de norm, ook niet als het brons feller staat: hier staat tekst op.
+  float t = bronzeLine(p, 20.0 * uDp) / max(uGain.x, 1.0);
   float3 c = float3(0.074, 0.076, 0.085) + bronzeRamp(min(t * 1.15, 0.72)) * smoothstep(0.02, 0.60, t) * 0.62;
 
   // 2. Glans: breed, neutraal en traag. Glas kleurt zijn glans niet, metaal wel.
   float q = (p.x * 0.50 + p.y * 0.86) / max(uWindow.x, uWindow.y);
-  float g = lobe(q - 0.36 - uSun.x * 0.34 + (uSun.y - 0.6) * 0.40, 0.34);
+  float g = lobe(q - 0.36 - uSun.x * 0.18 + (uSun.y - 0.6) * 0.22 - uGlint.x * 0.45 + (uGlint.y - 0.15) * 0.50, 0.34);
   c += float3(0.78, 0.84, 0.92) * uLamp * g * 0.052 * uGain.y;
 
   // 3. Textuur: gezandstraalde korrel die alleen in het licht zichtbaar wordt.
   float2 cell = floor(p / max(0.55 * uDp, 1.0));
   float n = hash(cell) - 0.5;
   float facet = hash(cell + 91.0) * 6.28318;
-  float glint = pow(max(cos(facet + uSun.x * 6.2 - uSun.y * 5.0), 0.0), 24.0);
-  c += (n * (0.012 + 0.034 * g) + glint * g * 0.030) * uGain.z;
+  float glint = pow(max(cos(facet + uGlint.x * 15.0 - uGlint.y * 13.0), 0.0), 24.0);
+  c += (n * (0.012 + 0.034 * g) + glint * g * 0.060) * uGain.z;
 
   // 4. Rand: licht op de kant die naar de lichtbron wijst, niet rondom gelijk.
   float2 lp = uWindow * float2(0.42 + uSun.x * 1.10, 0.06 - (uSun.y - 0.6) * 0.95);
@@ -580,7 +654,7 @@ half4 main(float2 fragCoord) {
   float edge = (1.0 - smoothstep(0.0, 2.4 * uDp, -sd)) * smoothstep(5.0 * uDp, 16.0 * uDp, m);
   float2 l = e / max(uSize.x, uSize.y);
   float along = (uAxis > 0.5 ? l.y * 1.3 : l.x * 1.30 + l.y * 0.35) * (uKind > 0.5 ? 1.0 : mix(0.62, 1.0, big));
-  float u = along + (p.y / uWindow.y - 0.42) * 0.55 + swing();
+  float u = along + (p.y / uWindow.y - 0.42) * 0.55 + swing(uAxis);
   u += dot(nrm, float2(0.30, 0.55)) * edge + brush * 0.034 * uGain.z;
   float s = studio(u) * uGain.x;
 

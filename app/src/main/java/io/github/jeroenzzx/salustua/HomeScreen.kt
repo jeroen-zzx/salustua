@@ -123,6 +123,7 @@ private fun StartWorkout() {
 
     fun start(demo: Boolean = false) {
         Recorder.chosen = found.filter { it.device.address in chosen }.map { it.device }
+        Recorder.missing = if (demo) emptySet() else chosen - Recorder.chosen.map { it.address }.toSet()
         MeasureService.start(context, sport, demo)
     }
 

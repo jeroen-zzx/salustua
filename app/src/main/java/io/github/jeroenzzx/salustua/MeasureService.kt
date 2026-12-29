@@ -14,10 +14,16 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Keeps measuring with the screen off. */
 class MeasureService : Service() {
     private var links: List<SensorLink>? = null
+    private var search: Job? = null
     private var run: RunSensors? = null
     private var wakeLock: PowerManager.WakeLock? = null
     private val handler = Handler(Looper.getMainLooper())
@@ -45,6 +51,7 @@ class MeasureService : Service() {
         Recorder.begin(this, sport)
         links = Recorder.chosen.map { SensorLink(this, it) }
         links?.forEach(SensorLink::open)
+        if (Recorder.missing.isNotEmpty()) lookFor(Recorder.missing)
         if (sport.gps && mayLocate()) run = RunSensors(this, sport).apply { open() }
         handler.postDelayed(keepDraft, 30_000)
         if (intent?.getBooleanExtra(DEMO, false) == true && BuildConfig.DEBUG) demo()
@@ -53,11 +60,39 @@ class MeasureService : Service() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        search?.cancel()
         links?.forEach(SensorLink::close)
         run?.close()
         Recorder.end(this)
         wakeLock?.takeIf { it.isHeld }?.release()
         super.onDestroy()
+    }
+
+    /** A bike sensor sleeps until the pedals turn, which is often after the start. So it may still join for a while. */
+    private fun lookFor(missing: Set<String>) {
+        if (!may(Manifest.permission.BLUETOOTH_SCAN) || !may(Manifest.permission.BLUETOOTH_CONNECT)) return
+        val wanted = missing.toMutableSet()
+        Recorder.lookingFor(wanted.size)
+        search = app.scope.launch {
+            try {
+                withTimeoutOrNull(5 * 60_000L) {
+                    searchSensors(this@MeasureService).first { found ->
+                        found.filter { wanted.remove(it.device.address) }.forEach {
+                            val link = SensorLink(this@MeasureService, it.device)
+                            links = links.orEmpty() + link
+                            link.open()
+                        }
+                        Recorder.lookingFor(wanted.size)
+                        wanted.isEmpty()
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Recorder.log("Search: $e")
+            }
+            Recorder.lookingFor(0)
+        }
     }
 
     private fun may(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED

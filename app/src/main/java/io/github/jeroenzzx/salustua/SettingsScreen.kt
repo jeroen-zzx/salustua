@@ -80,6 +80,8 @@ fun SettingsScreen() = Page(stringResource(R.string.settings)) {
         }
     }
 
+    LookSettings()
+
     Moving()
 
     Panel(stringResource(R.string.log)) {

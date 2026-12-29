@@ -72,14 +72,20 @@ class HealthStore(private val context: Context, private val workouts: WorkoutSto
     /** Hands over what is still waiting. What fails now is tried again when the app next opens. */
     suspend fun sync() = oneAtATime.withLock {
         val since = settings.autoHealthSince ?: return@withLock
-        try {
+        attempt {
             val granted = granted()
-            waiting(since).filter { granted.containsAll(needed(it)) }.forEach { save(it) }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Log.w("Salustua", "Health Connect", e)
+            // Each apart, so one that is refused does not hold up the rest.
+            waiting(since).filter { granted.containsAll(needed(it)) }.forEach { attempt { save(it) } }
         }
+    }
+
+    private suspend fun attempt(work: suspend () -> Unit) = try {
+        work()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Log.w("Salustua", "Health Connect", e)
+        Unit
     }
 
     suspend fun save(workout: Workout) {
@@ -142,13 +148,15 @@ class HealthStore(private val context: Context, private val workouts: WorkoutSto
                 metadata = about("climb"),
             )
         }
-        if (workout.heartRate.isNotEmpty()) {
+        // Health Connect refuses anything outside these.
+        val beats = workout.heartRate.filter { it.value in 1..300 }
+        if (beats.isNotEmpty()) {
             records += HeartRateRecord(
                 startTime = start,
                 startZoneOffset = zone,
                 endTime = end,
                 endZoneOffset = zone,
-                samples = workout.heartRate.map {
+                samples = beats.map {
                     HeartRateRecord.Sample(Instant.ofEpochMilli(it.at), it.value.toLong())
                 },
                 metadata = about("heart"),

@@ -34,6 +34,8 @@ data class Live(
     /** What the band counted since midnight at the last message. */
     val stepsToday: Int? = null,
     val links: Map<String, LinkState> = emptyMap(),
+    /** How many of the chosen sensors were not found yet. */
+    val lookingFor: Int = 0,
 ) {
     /** As it would be when it ended at this moment. */
     fun until(now: Long) = if (!running) {
@@ -56,6 +58,9 @@ object Recorder {
 
     /** What the service connects to when it starts. */
     var chosen: List<BluetoothDevice> = emptyList()
+
+    /** Addresses of sensors that were chosen but not found when it started. */
+    var missing: Set<String> = emptySet()
 
     /** Starts a measurement of oxygen, as long as a band is connected. */
     var measureOxygen: (() -> Unit)? = null
@@ -179,6 +184,11 @@ object Recorder {
 
     fun altitudeOffset(offset: Double) = state.update {
         it?.copy(offset = (it.offset * it.offsets + offset) / (it.offsets + 1), offsets = it.offsets + 1)
+    }
+
+    fun lookingFor(count: Int) {
+        log("Looking for $count more")
+        state.update { it?.copy(lookingFor = count) }
     }
 
     fun weather(weather: Weather) = state.update { it?.copy(workout = it.workout.copy(weather = weather)) }
