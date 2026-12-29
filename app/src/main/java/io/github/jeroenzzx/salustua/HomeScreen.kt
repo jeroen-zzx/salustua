@@ -219,7 +219,7 @@ private fun WorkoutRow(workout: Workout, modifier: Modifier, onClick: () -> Unit
     modifier.glass().clip(Fold.Corner).clickable(onClick = onClick).padding(16.dp, 14.dp),
     Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
 ) {
-    Icon(workout.sport.icon, null, Modifier.size(22.dp), Fold.Amber)
+    Icon(workout.sport.icon, null, Modifier.size(22.dp), Fold.Champagne)
     Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Text(stringResource(workout.sport.title), style = MaterialTheme.typography.titleMedium)

@@ -152,7 +152,7 @@ private fun Moving() {
             Text(stringResource(R.string.backup_note), color = Fold.Quiet)
             SecondaryButton(stringResource(R.string.backup), { create.launch("salustua-${LocalDate.now()}.zip") })
         }
-        result?.let { Text(it, color = Fold.Amber) }
+        result?.let { Text(it, color = Fold.Champagne) }
     }
 }
 

@@ -181,7 +181,7 @@ fun MeterBoard(live: Live, soFar: Workout, now: Long, tiles: List<Tile>, edit: B
     val current by rememberUpdatedState(tiles)
     val change by rememberUpdatedState(onChange)
 
-    BoxWithConstraints(Modifier.fillMaxWidth().glass(8.dp)) {
+    BoxWithConstraints(Modifier.fillMaxWidth().glass()) {
         val density = LocalDensity.current
         val tileWidth = maxWidth / columns
         val rowHeight = if (columns == 4) 128.dp else 112.dp
@@ -202,7 +202,7 @@ fun MeterBoard(live: Live, soFar: Workout, now: Long, tiles: List<Tile>, edit: B
                         Modifier.zIndex(if (isHeld) 1f else 0f)
                             .offset { if (isHeld) IntOffset(pull.x.roundToInt(), pull.y.roundToInt()) else place }
                             .size(tileWidth * cell.columns, rowHeight * cell.rows)
-                            .then(if (isHeld) Modifier.glass(8.dp, copperRim = true) else Modifier)
+                            .then(if (isHeld) Modifier.glass(bronzeRim = true) else Modifier)
                             .drawBehind {
                                 // Hairlines between the meters, none along the edge of the glass.
                                 val line = 1.dp.toPx()
@@ -316,15 +316,15 @@ private fun Trace(readings: List<Reading>, start: Long, modifier: Modifier) = Ca
         val y = size.height * (0.95f - 0.9f * (reading.value - low) / range)
         if (index == 0 || reading.at - seen[index - 1].at > 15_000) line.moveTo(x, y) else line.lineTo(x, y)
     }
-    drawPath(line, Fold.Amber, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPath(line, Fold.Champagne, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
 }
 
 @Composable
 private fun SmallKey(text: String, about: String, onClick: () -> Unit) = Box(
-    Modifier.size(40.dp).padding(5.dp).slot(5.dp).border(1.dp, Fold.Copper.copy(alpha = 0.5f), Fold.Corner)
+    Modifier.size(40.dp).padding(5.dp).slot(Fold.Radius)
         .tapped(about, onClick),
     Alignment.Center,
-) { Text(text, color = Fold.Amber, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
+) { Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
 
 /** The meters that are not on the board yet. */
 @Composable
@@ -387,7 +387,7 @@ fun Bars(values: List<Int?>, goal: Int? = null) = Canvas(Modifier.fillMaxWidth()
         drawLine(Fold.Rim, Offset(0f, y), Offset(size.width, y))
     }
     val step = size.width / values.size
-    val fill = Brush.verticalGradient(listOf(Fold.Amber, Fold.Copper.copy(alpha = 0.35f)))
+    val fill = Brush.verticalGradient(listOf(Fold.Bronze, Fold.Espresso.copy(alpha = 0.5f)))
     values.forEachIndexed { index, value ->
         if (value == null || value == 0) return@forEachIndexed
         val height = size.height * value / top
@@ -412,9 +412,7 @@ fun ZoneRows(zones: LongArray, highest: Int) = Column(verticalArrangement = Arra
             val from = if (index == 0) 0 else (highest * (0.5 + index / 10.0)).roundToInt()
             Text("${index + 1}", style = MaterialTheme.typography.titleMedium)
             Text(if (index == 0) "" else "$from+", Modifier.size(44.dp, 20.dp), Fold.Quiet, style = MaterialTheme.typography.bodySmall)
-            Box(Modifier.weight(1f).height(10.dp).slot(5.dp)) {
-                if (seconds > 0) Box(Modifier.fillMaxWidth(seconds / total.toFloat()).height(10.dp).copper(corner = 5.dp))
-            }
+            Gauge(seconds / total.toFloat(), Modifier.weight(1f))
             Text(durationText(seconds), style = MaterialTheme.typography.bodySmall)
         }
     }

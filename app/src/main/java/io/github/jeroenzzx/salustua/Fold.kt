@@ -4,9 +4,12 @@ package io.github.jeroenzzx.salustua
 
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -91,27 +94,33 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlin.math.roundToInt
 
-/** The FOLD SYSTEM: smoked glass, brushed copper and flat matte black. With Materials.kt it stands on its own. */
+/** The FOLD SYSTEM: version 2: smoked frosted glass, muted champagne bronze and flat matte black. With Materials.kt it stands on its own. */
 object Fold {
     val Obsidian = Color(0xFF0A0A0C)
     val Charcoal = Color(0xFF16171B)
     val Glass = Color(0xFF1E2025)
-    val Copper = Color(0xFFC86326)
-    val Amber = Color(0xFFD97736)
+
+    /** The metal, for at most a tenth of a screen. [Champagne] is where it catches light, [Espresso] where it does not. */
+    val Bronze = Color(0xFFA87D4B)
+    val Champagne = Color(0xFFC9A87C)
+    val Espresso = Color(0xFF5E462E)
     val Sand = Color(0xFFE2DFD9)
     val Smoke = Color(0xFF4A4C52)
-    val Rim = Color(0x26F4E6D8)
+    val Rim = Color(0x21F4E6D8)
     val Lit = Color(0x14F4E6D8)
 
     /** Smoke is too dark to read on glass, so text that matters less is thinned sand. */
     val Quiet = Color(0xFFA9A7A3)
-    val Corner = RoundedCornerShape(6.dp)
+    /** Sand is just too dark on the light end of the bronze plate. */
+    val OnPlate = Color(0xFFF6F1E9)
+    val Radius = 5.dp
+    val Corner = RoundedCornerShape(Radius)
 }
 
 private val Colours = darkColorScheme(
-    primary = Fold.Amber, onPrimary = Fold.Obsidian,
-    primaryContainer = Fold.Copper, onPrimaryContainer = Fold.Obsidian,
-    secondary = Fold.Amber, onSecondary = Fold.Obsidian,
+    primary = Fold.Champagne, onPrimary = Fold.Obsidian,
+    primaryContainer = Fold.Espresso, onPrimaryContainer = Fold.Sand,
+    secondary = Fold.Champagne, onSecondary = Fold.Obsidian,
     secondaryContainer = Fold.Glass, onSecondaryContainer = Fold.Sand,
     background = Fold.Obsidian, onBackground = Fold.Sand,
     surface = Fold.Obsidian, onSurface = Fold.Sand,
@@ -161,36 +170,43 @@ fun Panel(title: String? = null, content: @Composable ColumnScope.() -> Unit) = 
 @Composable
 fun Hairline() = HorizontalDivider(thickness = 1.dp, color = Fold.Rim)
 
-/** The one thing to do on a screen: a plate of copper. */
+/** Level 1, the one thing to do: at most one on a screen. A plate that runs from espresso to bronze. */
 @Composable
 fun PrimaryButton(
     text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
 ) = Box(
-    modifier.heightIn(min = 54.dp).then(if (enabled) Modifier.copper(corner = 6.dp) else Modifier.slot(6.dp))
+    modifier.heightIn(min = 54.dp).then(if (enabled) Modifier.plate() else Modifier.slot(Fold.Radius))
         .clip(Fold.Corner).clickable(enabled, role = Role.Button, onClick = onClick).padding(horizontal = 24.dp),
     Alignment.Center,
 ) {
     Text(
         text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center,
-        color = if (enabled) Fold.Obsidian else Fold.Quiet,
+        color = if (enabled) Fold.OnPlate else Fold.Quiet,
     )
 }
 
-/** Dark, sunk into the glass, with a thread of copper around it. */
+/** Level 2: dark glass with a thin lit rim. Bronze only shows around it when it has the focus. */
 @Composable
-fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) = Box(
-    modifier.heightIn(min = 52.dp).slot(6.dp).border(1.dp, Fold.Copper.copy(alpha = 0.55f), Fold.Corner)
-        .clip(Fold.Corner).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 20.dp, vertical = 8.dp),
-    Alignment.Center,
-) { Text(text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, color = Fold.Sand) }
+fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val touch = remember { MutableInteractionSource() }
+    val focused by touch.collectIsFocusedAsState()
+    Box(
+        modifier.heightIn(min = 52.dp).glass().background(Fold.Lit, Fold.Corner)
+            .then(if (focused) Modifier.border(1.dp, Fold.Bronze, Fold.Corner) else Modifier).clip(Fold.Corner)
+            .clickable(touch, LocalIndication.current, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+        Alignment.Center,
+    ) { Text(text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center, color = Fold.Sand) }
+}
 
+/** Level 3: nothing but the words. */
 @Composable
 fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) = TextButton(
     onClick, modifier.heightIn(min = 48.dp), shape = Fold.Corner, contentPadding = PaddingValues(horizontal = 4.dp),
-    colors = ButtonDefaults.textButtonColors(contentColor = Fold.Amber),
+    colors = ButtonDefaults.textButtonColors(contentColor = Fold.Sand),
 ) { Text(text) }
 
-/** A slot in the glass with a turned pin. Switched on, the pin slides over and leaves copper behind it. */
+/** A slot in the glass with a turned pin. Switched on, the pin slides over and leaves bronze behind it. */
 @Composable
 private fun Toggle(on: Boolean) {
     val shift by animateFloatAsState(if (on) 1f else 0f, spring(dampingRatio = 0.75f, stiffness = 500f), label = "toggle")
@@ -214,38 +230,37 @@ fun ToggleRow(title: String, on: Boolean, note: String? = null, onChange: (Boole
     Toggle(on)
 }
 
-/** One of several, marked with a copper dot. */
+/** One of several, marked with a bronze dot. */
 @Composable
 fun ChoiceRow(title: String, chosen: Boolean, icon: ImageVector? = null, onClick: () -> Unit) = Row(
     Modifier.fillMaxWidth().clip(Fold.Corner).background(if (chosen) Fold.Lit else Color.Transparent)
         .selectable(chosen, role = Role.RadioButton, onClick = onClick).heightIn(min = 50.dp).padding(start = 8.dp, end = 4.dp),
     Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
 ) {
-    Box(Modifier.size(6.dp).background(if (chosen) Fold.Amber else Color.Transparent, CircleShape))
-    if (icon != null) Icon(icon, null, Modifier.size(20.dp), if (chosen) Fold.Amber else Fold.Sand)
-    Text(title, color = if (chosen) Fold.Amber else Fold.Sand)
+    Box(Modifier.size(6.dp).background(if (chosen) Fold.Champagne else Color.Transparent, CircleShape))
+    if (icon != null) Icon(icon, null, Modifier.size(20.dp), if (chosen) Fold.Champagne else Fold.Sand)
+    Text(title, color = if (chosen) Fold.Champagne else Fold.Sand)
 }
 
 /** A tap target with a name for whoever cannot see it. */
 fun Modifier.tapped(about: String, onClick: () -> Unit) =
     clickable(onClickLabel = about, role = Role.Button, onClick = onClick).semantics { contentDescription = about }
 
-/** One of a loose group: glass with a copper rim, or solid copper when [chosen]. */
+/** One of a loose group: dark glass, with a bronze rim when [chosen]. */
 @Composable
 fun Chip(text: String, chosen: Boolean, onClick: () -> Unit) = Box(
-    Modifier.heightIn(min = 46.dp).then(if (chosen) Modifier.copper(corner = 6.dp) else Modifier.slot(6.dp))
-        .border(1.dp, Fold.Copper.copy(alpha = 0.45f), Fold.Corner).clip(Fold.Corner)
+    Modifier.heightIn(min = 46.dp).glass(bronzeRim = chosen).background(Fold.Lit, Fold.Corner).clip(Fold.Corner)
         .selectable(chosen, role = Role.Button, onClick = onClick).padding(horizontal = 16.dp),
     Alignment.Center,
-) { Text(text, style = MaterialTheme.typography.labelLarge, color = if (chosen) Fold.Obsidian else Fold.Sand) }
+) { Text(text, style = MaterialTheme.typography.labelLarge, color = if (chosen) Fold.Champagne else Fold.Sand) }
 
-/** A groove filled with copper as far as [part], from 0 to 1. */
+/** A thin groove filled with bronze as far as [part], from 0 to 1. */
 @Composable
-fun Gauge(part: Float) = Box(Modifier.fillMaxWidth().height(12.dp).slot(6.dp)) {
-    if (part > 0f) Box(Modifier.fillMaxWidth(part).height(12.dp).copper(corner = 6.dp))
+fun Gauge(part: Float, modifier: Modifier = Modifier) = Box(modifier.fillMaxWidth().height(6.dp).slot(3.dp)) {
+    if (part > 0f) Box(Modifier.fillMaxWidth(part.coerceAtMost(1f)).height(6.dp).bronze(corner = 3.dp))
 }
 
-/** A thin copper rail with a milled pin. */
+/** A thin rail with a compact milled pin. */
 @Composable
 fun Rail(label: String, value: Int, range: IntRange, onChange: (Int) -> Unit) {
     val length = range.last - range.first
@@ -257,10 +272,10 @@ fun Rail(label: String, value: Int, range: IntRange, onChange: (Int) -> Unit) {
             onChange(range.first + (it * length).roundToInt())
         },
         modifier = Modifier.semantics { contentDescription = label },
-        thumb = { Box(Modifier.size(30.dp).turned()) },
+        thumb = { Box(Modifier.size(22.dp).turned()) },
         track = {
-            Box(Modifier.fillMaxWidth().height(10.dp).slot(5.dp)) {
-                Box(Modifier.fillMaxWidth(state.value.coerceIn(0.001f, 1f)).height(10.dp).copper(corner = 5.dp))
+            Box(Modifier.fillMaxWidth().height(4.dp).slot(2.dp)) {
+                Box(Modifier.fillMaxWidth(state.value.coerceIn(0.001f, 1f)).height(4.dp).bronze(corner = 2.dp))
             }
         },
     )
@@ -321,7 +336,7 @@ private val DockGlass = HazeBlurStyle {
 
 @Composable
 private fun Dock(tabs: List<Tab>, chosen: Int, behind: HazeState, modifier: Modifier, onTab: (Int) -> Unit) = Row(
-    modifier.clip(RoundedCornerShape(10.dp)).hazeBlur(HazeInput.Sources(behind), DockGlass).glass(10.dp, clear = 0.5f, copperRim = true)
+    modifier.clip(Fold.Corner).hazeBlur(HazeInput.Sources(behind), DockGlass).glass(clear = 0.8f, bronzeRim = true)
         .padding(horizontal = 6.dp),
 ) {
     tabs.forEachIndexed { index, tab ->
@@ -329,20 +344,20 @@ private fun Dock(tabs: List<Tab>, chosen: Int, behind: HazeState, modifier: Modi
             Modifier.selectable(index == chosen, role = Role.Tab) { onTab(index) }.size(54.dp, 54.dp),
             Arrangement.Center, Alignment.CenterHorizontally,
         ) {
-            Icon(tab.icon, stringResource(tab.title), Modifier.size(22.dp), if (index == chosen) Fold.Amber else Fold.Sand)
-            Box(Modifier.padding(top = 6.dp).size(22.dp, 2.dp).background(if (index == chosen) Fold.Amber else Color.Transparent))
+            Icon(tab.icon, stringResource(tab.title), Modifier.size(22.dp), if (index == chosen) Fold.Champagne else Fold.Sand)
+            Box(Modifier.padding(top = 6.dp).size(22.dp, 2.dp).background(if (index == chosen) Fold.Champagne else Color.Transparent))
         }
     }
 }
 
 /** The upright bar that holds everything, fixed with a screw at both ends. */
 @Composable
-private fun Anchor() = Box(Modifier.width(16.dp).fillMaxHeight().copper(upright = true)) {
+private fun Anchor() = Box(Modifier.width(16.dp).fillMaxHeight().bronze(upright = true)) {
     listOf(Alignment.TopCenter, Alignment.BottomCenter).forEach { end ->
         Box(
             Modifier.align(end).padding(vertical = 10.dp).size(11.dp).turned().drawBehind {
                 rotate(38f) {
-                    drawLine(Color(0xCC2A1006), Offset(size.width * 0.2f, center.y), Offset(size.width * 0.8f, center.y), 1.6.dp.toPx())
+                    drawLine(Color(0xCC1E150C), Offset(size.width * 0.2f, center.y), Offset(size.width * 0.8f, center.y), 1.6.dp.toPx())
                 }
             },
         )
@@ -350,7 +365,7 @@ private fun Anchor() = Box(Modifier.width(16.dp).fillMaxHeight().copper(upright 
 }
 
 /**
- * Copper anchor, navigation and [content]. Unfolded there is a menu on the left with the dock under it, on the cover
+ * Bronze anchor, navigation and [content]. Unfolded there is a menu on the left with the dock under it, on the cover
  * screen one column with the dock floating at the bottom. Without [tabs] only the anchor stays.
  */
 @Composable
@@ -385,7 +400,7 @@ fun Shell(tabs: List<Tab>, chosen: Int, onTab: (Int) -> Unit, content: @Composab
             }
         } else {
             Column(Modifier.fillMaxSize().windowInsetsPadding(sides)) {
-                Box(Modifier.fillMaxWidth().height(9.dp).copper())
+                Box(Modifier.fillMaxWidth().height(9.dp).bronze())
                 Box(Modifier.weight(1f)) {
                     Box(Modifier.fillMaxSize().hazeSource(behind)) { content() }
                     if (tabs.isNotEmpty()) {
@@ -399,17 +414,17 @@ fun Shell(tabs: List<Tab>, chosen: Int, onTab: (Int) -> Unit, content: @Composab
         }
     }
 
-/** The title on a strip of glass under the copper, for the cover screen. */
+/** The title on a strip of glass under the bronze, for the cover screen. */
 @Composable
 fun Strip(title: String) =
     Row(Modifier.fillMaxWidth().glass(0.dp).padding(20.dp, 14.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-        Box(Modifier.size(6.dp).background(Fold.Amber, CircleShape))
+        Box(Modifier.size(6.dp).background(Fold.Champagne, CircleShape))
     }
 
 /**
  * One scrolling column, no wider than reads well, with room under it for the dock. On the cover screen the title is on
- * a strip of glass under the copper. What is in [bottom] stays in sight below the column.
+ * a strip of glass under the bronze. What is in [bottom] stays in sight below the column.
  */
 @Composable
 fun Page(

@@ -229,7 +229,7 @@ private fun RowingForm(rowing: Rowing?, minutesOk: Boolean = true, onSave: (Pair
         // Zero stands for not chosen yet, so a forgotten level never slips through.
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
             Text(stringResource(R.string.level_short))
-            Text(if (level == 0) "–" else "$level", style = MaterialTheme.typography.titleLarge, color = Fold.Amber)
+            Text(if (level == 0) "–" else "$level", style = MaterialTheme.typography.titleLarge, color = Fold.Champagne)
         }
         Rail(stringResource(R.string.level_short), level, 0..Profile.LEVELS) { level = it }
         NumberField(stringResource(R.string.strokes), strokes) { strokes = it }
@@ -423,7 +423,7 @@ private fun PartsPanel(parts: List<Part>, sport: Sport) = Panel(stringResource(R
     }
     val kinds = parts.filter { it.effort != null }.groupBy { it.effort }
     if (kinds.values.any { it.size > 1 }) {
-        Text(stringResource(R.string.added_up), Modifier, Fold.Amber, style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.added_up), Modifier, Fold.Champagne, style = MaterialTheme.typography.titleMedium)
         kinds.toSortedMap(compareBy { it }).forEach { (effort, same) ->
             val metres = same.mapNotNull { it.metres }.takeIf { it.isNotEmpty() }?.sum()
             line("${same.size} × ${stringResource(effort!!.title(sport))}", same.sumOf { it.seconds }, metres, null)
@@ -470,7 +470,7 @@ private fun Chart(title: Int, readings: List<Reading>, workout: Workout) {
                     before = reading
                 }
                 before?.let { under.lineTo((it.at - workout.start) / time * size.width, size.height) }
-                drawPath(under, Brush.verticalGradient(listOf(Fold.Copper.copy(alpha = 0.45f), Fold.Copper.copy(alpha = 0.05f))))
+                drawPath(under, Brush.verticalGradient(listOf(Fold.Bronze.copy(alpha = 0.28f), Fold.Bronze.copy(alpha = 0.02f))))
                 for (line in 0..4) {
                     val y = size.height * line / 4
                     drawLine(Fold.Rim, Offset(0f, y), Offset(size.width, y))
@@ -484,7 +484,7 @@ private fun Chart(title: Int, readings: List<Reading>, workout: Workout) {
                     val x = (it.at - workout.start) / time * size.width
                     drawLine(Fold.Sand.copy(alpha = 0.35f), Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
                 }
-                drawPath(path, Fold.Amber, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawPath(path, Fold.Champagne, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                 Text("0:00", style = MaterialTheme.typography.bodySmall)
