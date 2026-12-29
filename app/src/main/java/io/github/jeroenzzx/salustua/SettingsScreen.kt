@@ -50,7 +50,9 @@ fun SettingsScreen() = Page(stringResource(R.string.settings)) {
         }
     }
 
-    Panel(stringResource(R.string.running)) {
+    Panel(stringResource(R.string.safety)) { LockRow() }
+
+    Panel(stringResource(R.string.outside)) {
         var autoPause by remember { mutableStateOf(settings.autoPause) }
         ToggleRow(stringResource(R.string.auto_pause), autoPause) {
             settings.autoPause = it
@@ -67,6 +69,14 @@ fun SettingsScreen() = Page(stringResource(R.string.settings)) {
         ToggleRow(stringResource(R.string.online), online, stringResource(R.string.online_note)) {
             settings.online = it
             online = it
+        }
+    }
+
+    Panel(stringResource(R.string.padel)) {
+        var golden by remember { mutableStateOf(settings.goldenPoint) }
+        ToggleRow(stringResource(R.string.golden_point), golden) {
+            settings.goldenPoint = it
+            golden = it
         }
     }
 

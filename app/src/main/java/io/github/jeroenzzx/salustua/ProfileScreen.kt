@@ -74,6 +74,8 @@ fun ProfileScreen() = Page(stringResource(R.string.profile)) {
     var sex by rememberSaveable { mutableStateOf(before.sex) }
     var stroke by rememberSaveable { mutableStateOf(before.strokeMetres.text()) }
     var forces by rememberSaveable { mutableStateOf(List(Profile.LEVELS) { before.forceKg[it + 1].text() }) }
+    var perTurn by rememberSaveable { mutableStateOf(before.metresPerTurn.text()) }
+    var maxHeart by rememberSaveable { mutableStateOf(before.maxHeartRate?.toString().orEmpty()) }
     var wrong by remember { mutableStateOf(false) }
 
     Panel(stringResource(R.string.body)) {
@@ -89,11 +91,16 @@ fun ProfileScreen() = Page(stringResource(R.string.profile)) {
         }
         SecondaryButton(stringResource(R.string.fetch_body), fetch)
         NumberField(stringResource(R.string.birth_year), year) { year = it }
+        NumberField(stringResource(R.string.max_heart_field), maxHeart) { maxHeart = it }
         Hairline()
         Text(stringResource(R.string.sex), color = Fold.Quiet)
         ChoiceRow(stringResource(R.string.male), sex == Sex.MALE) { sex = Sex.MALE }
         ChoiceRow(stringResource(R.string.female), sex == Sex.FEMALE) { sex = Sex.FEMALE }
         ChoiceRow(stringResource(R.string.unsaid), sex == Sex.UNSAID) { sex = Sex.UNSAID }
+    }
+    Panel(stringResource(R.string.bike)) {
+        Text(stringResource(R.string.per_turn_note), color = Fold.Quiet)
+        NumberField(stringResource(R.string.per_turn), perTurn) { perTurn = it }
     }
     Panel(stringResource(R.string.calibration)) {
         Text(stringResource(R.string.calibration_note), color = Fold.Quiet)
@@ -120,6 +127,8 @@ fun ProfileScreen() = Page(stringResource(R.string.profile)) {
                     heightCm = read(height, 80.0..260.0)?.toInt(),
                     birthYear = read(year, 1900.0..Year.now().value.toDouble())?.toInt(),
                     sex = sex,
+                    metresPerTurn = read(perTurn, 0.5..15.0),
+                    maxHeartRate = read(maxHeart, 100.0..230.0)?.toInt(),
                     strokeMetres = read(stroke, 0.3..2.5) ?: Profile().strokeMetres,
                     forceKg = forces.mapIndexedNotNull { index, text ->
                         read(text, 0.5..200.0)?.let { index + 1 to it }

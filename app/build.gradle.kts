@@ -16,8 +16,8 @@ android {
         applicationId = "io.github.jeroenzzx.salustua"
         minSdk = 34 // Health Connect is part of Android from here on.
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.2.0"
+        versionCode = 5
+        versionName = "0.3.0"
     }
 
     signingConfigs {
@@ -61,9 +61,28 @@ android {
         compose = true
     }
 
+    lint {
+        // Mistakes that open a door. Lint only warns about most of these by itself.
+        error += listOf(
+            "AddJavascriptInterface", "AllowAllHostnameVerifier", "BadHostnameVerifier", "CustomX509TrustManager",
+            "ExportedContentProvider", "ExportedReceiver", "ExportedService", "HardcodedDebugMode",
+            "InsecureBaseConfiguration", "IntentFilterExportedReceiver", "PackagedPrivateKey", "SetJavaScriptEnabled",
+            "TrustAllX509TrustManager", "UnprotectedSMSBroadcastReceiver", "UnsafeDynamicallyLoadedCode",
+            "UnspecifiedImmutableFlag", "UnspecifiedRegisterReceiverFlag", "WorldReadableFiles", "WorldWriteableFiles",
+        )
+    }
+
     androidResources {
         localeFilters += listOf("en", "nl")
     }
+}
+
+// Every library in the app, with its version, is written down in gradle.lockfile. One that is new or changed, also when
+// another library brings it along, stops the build until that file is updated:
+// ./gradlew :app:dependencies --configuration releaseRuntimeClasspath --write-locks
+dependencyLocking { lockMode = LockMode.STRICT }
+configurations.matching { it.name == "releaseRuntimeClasspath" }.configureEach {
+    resolutionStrategy.activateDependencyLocking()
 }
 
 dependencies {
@@ -71,10 +90,12 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.foundation:foundation")
-    implementation("androidx.activity:activity-compose:1.13.0")
+    implementation("androidx.activity:activity-compose:1.13.1")
     implementation("androidx.core:core-ktx:1.20.0")
     implementation("androidx.health.connect:connect-client:1.1.0")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
+    implementation("dev.chrisbanes.haze:haze:2.3.0")
+    implementation("dev.chrisbanes.haze:haze-blur:2.3.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0")
 
     constraints {

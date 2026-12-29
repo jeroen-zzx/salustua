@@ -100,6 +100,34 @@ class Settings(context: Context) {
         get() = flag("online", false)
         set(value) = prefs.edit { putBoolean("online", value) }
 
+    /** Ask for a fingerprint, face or the phone's own lock. */
+    var lock: Boolean
+        get() = flag("lock", false)
+        set(value) = prefs.edit { putBoolean("lock", value) }
+
+    /** In padel the point at deuce usually decides. */
+    var goldenPoint: Boolean
+        get() = flag("goldenPoint", true)
+        set(value) = prefs.edit { putBoolean("goldenPoint", value) }
+
+    /** Per week. */
+    var goalMinutes: Int
+        get() = prefs.getInt("goalMinutes", 150)
+        set(value) = prefs.edit { putInt("goalMinutes", value) }
+
+    var goalWorkouts: Int
+        get() = prefs.getInt("goalWorkouts", 3)
+        set(value) = prefs.edit { putInt("goalWorkouts", value) }
+
+    /** The meters for a sport, separately for the cover screen and unfolded. */
+    fun meters(sport: Sport, wide: Boolean) =
+        prefs.getString("meters-${sport.name}-$wide", null)?.let(::tilesFrom) ?: usualTiles(sport, wide)
+
+    fun saveMeters(sport: Sport, wide: Boolean, tiles: List<Tile>?) = prefs.edit {
+        val name = "meters-${sport.name}-$wide"
+        if (tiles == null) remove(name) else putString(name, tiles.asText())
+    }
+
     var lastSport: Sport
         get() = Sport.entries.find { it.name == prefs.getString("lastSport", null) } ?: Sport.BIKE
         set(value) = prefs.edit { putString("lastSport", value.name) }
@@ -115,6 +143,8 @@ class Settings(context: Context) {
             profile.weightKg?.let { putString("weightKg", it.toString()) }
             profile.heightCm?.let { putInt("heightCm", it) }
             profile.birthYear?.let { putInt("birthYear", it) }
+            profile.metresPerTurn?.let { putString("metresPerTurn", it.toString()) }
+            profile.maxHeartRate?.let { putInt("maxHeartRate", it) }
             putString("sex", profile.sex.name)
             putString("strokeMetres", profile.strokeMetres.toString())
             profile.forceKg.forEach { (level, force) -> putString("force$level", force.toString()) }
@@ -123,7 +153,7 @@ class Settings(context: Context) {
     }
 
     private fun android.content.SharedPreferences.Editor.clearProfile() {
-        (listOf("weightKg", "heightCm", "birthYear") + (1..Profile.LEVELS).map { "force$it" }).forEach(::remove)
+        (listOf("weightKg", "heightCm", "birthYear", "metresPerTurn", "maxHeartRate") + (1..Profile.LEVELS).map { "force$it" }).forEach(::remove)
     }
 
     private fun number(name: String) = prefs.getString(name, null)?.toDoubleOrNull()
@@ -134,6 +164,8 @@ class Settings(context: Context) {
         birthYear = prefs.getInt("birthYear", 0).takeIf { it > 0 },
         sex = Sex.entries.find { it.name == prefs.getString("sex", null) } ?: Sex.UNSAID,
         strokeMetres = number("strokeMetres") ?: Profile().strokeMetres,
+        metresPerTurn = number("metresPerTurn"),
+        maxHeartRate = prefs.getInt("maxHeartRate", 0).takeIf { it > 0 },
         forceKg = (1..Profile.LEVELS).mapNotNull { level -> number("force$level")?.let { level to it } }.toMap(),
     )
 }

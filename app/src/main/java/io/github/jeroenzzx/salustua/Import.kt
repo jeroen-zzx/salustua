@@ -22,12 +22,25 @@ import kotlin.math.roundToInt
 /** What was found in a file. [unreadable] counts files that look like workouts but could not be read. */
 class Imported(val workouts: List<Workout>, val profile: Profile?, val unreadable: Int)
 
+/** Far more than any workout takes. A small file can unpack to gigabytes, by accident or on purpose. */
+private const val MAX_FILE = 64 * 1024 * 1024
+private val WORKOUT_FILE = Regex("""\.(gpx|tcx|fit)(\.gz)?$""", RegexOption.IGNORE_CASE)
+
+internal fun InputStream.readAtMost(limit: Int): ByteArray {
+    val bytes = readNBytes(limit + 1)
+    require(bytes.size <= limit) { "File too large" }
+    return bytes
+}
+
 /** Makes sense of the names other apps give to sports, in English and Dutch. */
 fun sportNamed(name: String): Sport {
     val text = name.lowercase()
     fun has(vararg parts: String) = parts.any { it in text }
     return when {
         has("row", "roei") -> Sport.ROWING
+        has("padel") -> Sport.PADEL
+        has("tennis") && !has("table", "tafel") -> Sport.TENNIS
+        has("weight", "strength", "kracht") -> Sport.STRENGTH
         has("run", "hardlo", "jog") -> Sport.RUNNING
         has("walk", "hik", "wandel") -> Sport.WALKING
         has("virtual", "virtue", "indoor", "stationary", "spinning") -> Sport.BIKE
@@ -50,7 +63,8 @@ fun readImport(name: String, stream: InputStream): Imported {
         if (kind !in setOf("gpx", "tcx", "fit")) return
         try {
             val open = if (file.lowercase().endsWith(".gz")) GZIPInputStream(input) else input
-            files[file] = if (kind == "fit") listOf(readFit(open.readBytes())) else readXml(open)
+            val bytes = open.readAtMost(MAX_FILE)
+            files[file] = if (kind == "fit") listOf(readFit(bytes)) else readXml(bytes.inputStream())
         } catch (_: Exception) {
             unreadable++
         }
@@ -66,7 +80,7 @@ fun readImport(name: String, stream: InputStream): Imported {
         ZipInputStream(input).use { zip ->
             generateSequence { zip.nextEntry }.filter { !it.isDirectory }.forEach { entry ->
                 // Closing the entry's stream would close the whole file.
-                val bytes = { zip.readBytes() }
+                val bytes = { zip.readAtMost(MAX_FILE) }
                 when {
                     entry.name == "activities.csv" -> names = stravaNames(bytes().decodeToString())
                     entry.name == "profile.json" -> profile = profileFromJson(bytes().decodeToString())
@@ -75,7 +89,8 @@ fun readImport(name: String, stream: InputStream): Imported {
                     } catch (_: Exception) {
                         unreadable++
                     }
-                    else -> read(entry.name, ByteArrayInputStream(bytes()))
+                    // Photos and videos in an export are skipped without reading them.
+                    WORKOUT_FILE.containsMatchIn(entry.name) -> read(entry.name, ByteArrayInputStream(bytes()))
                 }
             }
         }
@@ -332,6 +347,8 @@ fun Profile.toJson(): String = JSONObject().apply {
     weightKg?.let { put("weightKg", it) }
     heightCm?.let { put("heightCm", it) }
     birthYear?.let { put("birthYear", it) }
+    metresPerTurn?.let { put("metresPerTurn", it) }
+    maxHeartRate?.let { put("maxHeartRate", it) }
     put("sex", sex.name)
     put("strokeMetres", strokeMetres)
     put("forceKg", JSONObject().also { json -> forceKg.forEach { (level, force) -> json.put("$level", force) } })
@@ -347,6 +364,8 @@ fun profileFromJson(text: String): Profile {
         sex = Sex.valueOf(json.getString("sex")),
         strokeMetres = json.getDouble("strokeMetres"),
         forceKg = (1..Profile.LEVELS).filter { force.has("$it") }.associateWith { force.getDouble("$it") },
+        metresPerTurn = if (json.has("metresPerTurn")) json.getDouble("metresPerTurn") else null,
+        maxHeartRate = if (json.has("maxHeartRate")) json.getInt("maxHeartRate") else null,
     )
 }
 

@@ -71,7 +71,7 @@ class ImportTest {
     @Test
     fun `our own tcx comes back`() {
         val run = readImport("run.gpx", gpx.byteInputStream()).workouts.single().copy(kcal = 50)
-        val back = readXml(run.toTcx(withDistance = false).byteInputStream()).single()
+        val back = readXml(run.toTcx(guesses = false).byteInputStream()).single()
         assertEquals(run.sport, back.sport)
         assertEquals(run.start, back.start)
         assertEquals(50, back.kcal)

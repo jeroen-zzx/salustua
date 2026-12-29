@@ -8,8 +8,18 @@ import java.util.Locale
 import kotlin.math.cbrt
 import kotlin.math.roundToInt
 
-/** The first three can be recorded here, the others only come from imported files. */
-enum class Sport { BIKE, ROWING, RUNNING, WALKING, CYCLING, OTHER }
+/** [BIKE] is the exercise bike and [CYCLING] a real one. [OTHER] only comes from imported files. */
+enum class Sport(val gps: Boolean = false, val phases: Boolean = false, val racket: Boolean = false) {
+    BIKE(phases = true),
+    ROWING,
+    RUNNING(gps = true, phases = true),
+    WALKING(gps = true),
+    CYCLING(gps = true, phases = true),
+    OTHER,
+    TENNIS(racket = true),
+    PADEL(racket = true),
+    STRENGTH,
+}
 
 /** A value at a moment, in milliseconds since 1970. */
 data class Reading(val at: Long, val value: Int)
@@ -37,10 +47,23 @@ data class Workout(
     /** Distance as an imported file gave it, for lack of a route. */
     val givenMetres: Int? = null,
     val imported: Boolean = false,
+    /** In tenths of a km/h. */
+    val speed: List<Reading> = emptyList(),
+    /** In watts, as a sensor claims. A sensor on the crank makes it up from the cadence. */
+    val power: List<Reading> = emptyList(),
+    /** Percentage of oxygen in the blood. */
+    val oxygen: List<Reading> = emptyList(),
+    val steps: Int? = null,
+    val marks: List<Mark> = emptyList(),
+    /** Who won each rally, see [score]. */
+    val rallies: String = "",
 ) {
     val id get() = start
     val seconds get() = ((end - start - pauses.sumOf { it.to - it.from }) / 1000).coerceAtLeast(0)
-    val metres: Int? by lazy { rowing?.metres ?: covered().lastOrNull()?.roundToInt() ?: givenMetres }
+    val metres: Int? by lazy { rowing?.metres ?: Course(this).takeIf { it.known }?.total?.roundToInt() ?: givenMetres }
+
+    /** Worked out from what a machine without a real meter gives, so not something to share unasked. */
+    val distanceIsGuess get() = rowing != null || sport == Sport.BIKE && !imported
 }
 
 fun List<Reading>.average(): Int? = if (isEmpty()) null else (sumOf { it.value.toLong() } / size.toDouble()).roundToInt()
@@ -55,11 +78,17 @@ data class Profile(
     val strokeMetres: Double = 1.2,
     /** Pull on the handle per level, in kilos, as a luggage scale shows it. Only the levels that were measured. */
     val forceKg: Map<Int, Double> = emptyMap(),
+    /** Metres an exercise bike would have gone per turn of the pedals. Null takes the speed of the sensor. */
+    val metresPerTurn: Double? = null,
+    val maxHeartRate: Int? = null,
 ) {
     fun force(level: Int) = forceKg[level] ?: guessedForce(level)
 
     companion object {
         const val LEVELS = 10
+
+        /** What the owner's sensor reckons with too. */
+        const val METRES_PER_TURN = 4.3
 
         /** A guess, so rowing gives a figure before anything is measured. */
         fun guessedForce(level: Int) = 8.0 + 2 * level
@@ -150,6 +179,14 @@ fun Workout.toJson(): String = JSONObject().apply {
     weather?.let { put("weather", JSONArray().put(it.celsius).put(it.humidity).put(it.windKmh)) }
     givenMetres?.let { put("givenMetres", it) }
     if (imported) put("imported", true)
+    if (speed.isNotEmpty()) put("speed", speed.toJson(start))
+    if (power.isNotEmpty()) put("power", power.toJson(start))
+    if (oxygen.isNotEmpty()) put("oxygen", oxygen.toJson(start))
+    steps?.let { put("steps", it) }
+    if (marks.isNotEmpty()) {
+        put("marks", JSONArray().also { json -> marks.forEach { json.put(it.at - start).put(it.effort.name) } })
+    }
+    if (rallies.isNotEmpty()) put("rallies", rallies)
 }.toString()
 
 fun workoutFromJson(text: String): Workout {
@@ -186,13 +223,26 @@ fun workoutFromJson(text: String): Workout {
         weather = json.optJSONArray("weather")?.let { Weather(it.getDouble(0), it.getInt(1), it.getDouble(2)) },
         givenMetres = if (json.has("givenMetres")) json.getInt("givenMetres") else null,
         imported = json.optBoolean("imported"),
+        speed = json.readings("speed", start),
+        power = json.readings("power", start),
+        oxygen = json.readings("oxygen", start),
+        steps = if (json.has("steps")) json.getInt("steps") else null,
+        marks = json.optJSONArray("marks")?.let { marks ->
+            (0 until marks.length() - 1 step 2).map {
+                Mark(start + marks.getLong(it), Effort.valueOf(marks.getString(it + 1)))
+            }
+        }.orEmpty(),
+        rallies = json.optString("rallies"),
     )
 }
 
-/** The workout as a TCX file, which Strava takes at strava.com/upload/select. */
-fun Workout.toTcx(withDistance: Boolean): String = buildString {
+/**
+ * The workout as a TCX file, which Strava takes at strava.com/upload/select. Marked phases become laps.
+ * Without [guesses] an estimated distance stays out.
+ */
+fun Workout.toTcx(guesses: Boolean): String = buildString {
     fun time(at: Long) = Instant.ofEpochMilli(at).toString()
-    val metres = if (rowing == null || withDistance) metres ?: 0 else 0
+    val told = !distanceIsGuess || guesses
     val sportName = when (sport) {
         Sport.BIKE, Sport.CYCLING -> "Biking"
         Sport.RUNNING -> "Running"
@@ -201,24 +251,31 @@ fun Workout.toTcx(withDistance: Boolean): String = buildString {
     append("""<?xml version="1.0" encoding="UTF-8"?>""")
     append("""<TrainingCenterDatabase xmlns="http://www.garmin.com/xmlschemas/TrainingCenterDatabase/v2"><Activities>""")
     append("""<Activity Sport="$sportName"><Id>${time(start)}</Id>""")
-    append("""<Lap StartTime="${time(start)}"><TotalTimeSeconds>$seconds</TotalTimeSeconds>""")
-    append("<DistanceMeters>$metres</DistanceMeters><Calories>${kcal ?: 0}</Calories>")
-    append("<Intensity>Active</Intensity><TriggerMethod>Manual</TriggerMethod><Track>")
     val beats = heartRate.associate { it.at / 1000 to it.value }
     val turns = cadence.associate { it.at / 1000 to it.value }
     val covered = covered()
     val places = track.withIndex().associateBy { it.value.at / 1000 }
-    (beats.keys + turns.keys + places.keys + start / 1000 + end / 1000).sorted().forEach { second ->
-        append("<Trackpoint><Time>${time(second * 1000)}</Time>")
-        places[second]?.let { (index, place) ->
-            append("<Position><LatitudeDegrees>${place.lat}</LatitudeDegrees>")
-            append("<LongitudeDegrees>${place.lon}</LongitudeDegrees></Position>")
-            place.alt?.let { append("<AltitudeMeters>%.1f</AltitudeMeters>".format(Locale.ROOT, it)) }
-            append("<DistanceMeters>%.1f</DistanceMeters>".format(Locale.ROOT, covered[index]))
+    val moments = (beats.keys + turns.keys + places.keys + start / 1000 + end / 1000).sorted()
+    val laps = parts().ifEmpty { listOf(Part(null, start, end, seconds, metres, null)) }
+    laps.forEachIndexed { index, lap ->
+        val last = index == laps.lastIndex
+        append("""<Lap StartTime="${time(lap.from)}"><TotalTimeSeconds>${lap.seconds}</TotalTimeSeconds>""")
+        append("<DistanceMeters>${if (told) lap.metres ?: 0 else 0}</DistanceMeters>")
+        append("<Calories>${(kcal ?: 0) * lap.seconds / seconds.coerceAtLeast(1)}</Calories>")
+        append("<Intensity>Active</Intensity><TriggerMethod>Manual</TriggerMethod><Track>")
+        moments.filter { it >= lap.from / 1000 && (last || it < lap.to / 1000) }.forEach { second ->
+            append("<Trackpoint><Time>${time(second * 1000)}</Time>")
+            places[second]?.let { (at, place) ->
+                append("<Position><LatitudeDegrees>${place.lat}</LatitudeDegrees>")
+                append("<LongitudeDegrees>${place.lon}</LongitudeDegrees></Position>")
+                place.alt?.let { append("<AltitudeMeters>%.1f</AltitudeMeters>".format(Locale.ROOT, it)) }
+                append("<DistanceMeters>%.1f</DistanceMeters>".format(Locale.ROOT, covered[at]))
+            }
+            beats[second]?.let { append("<HeartRateBpm><Value>$it</Value></HeartRateBpm>") }
+            turns[second]?.let { append("<Cadence>${it.coerceAtMost(254)}</Cadence>") }
+            append("</Trackpoint>")
         }
-        beats[second]?.let { append("<HeartRateBpm><Value>$it</Value></HeartRateBpm>") }
-        turns[second]?.let { append("<Cadence>${it.coerceAtMost(254)}</Cadence>") }
-        append("</Trackpoint>")
+        append("</Track></Lap>")
     }
-    append("</Track></Lap></Activity></Activities></TrainingCenterDatabase>")
+    append("</Activity></Activities></TrainingCenterDatabase>")
 }

@@ -65,7 +65,7 @@ class WorkoutTest {
     @Test
     fun `the export has every reading, in order`() {
         val tcx = row.copy(heartRate = listOf(Reading(start + 5_000, 90)), cadence = listOf(Reading(start + 5_400, 60)))
-            .calculated(profile, 5 to 480).toTcx(withDistance = false)
+            .calculated(profile, 5 to 480).toTcx(guesses = false)
         assertTrue("<HeartRateBpm><Value>90</Value></HeartRateBpm><Cadence>60</Cadence>" in tcx)
         assertTrue("<DistanceMeters>0</DistanceMeters>" in tcx)
         assertEquals(3, Regex("<Trackpoint>").findAll(tcx).count())

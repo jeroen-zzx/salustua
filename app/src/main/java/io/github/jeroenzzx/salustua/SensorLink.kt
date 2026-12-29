@@ -11,6 +11,7 @@ import android.bluetooth.BluetoothStatusCodes
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import java.time.ZonedDateTime
 import java.util.UUID
 
 /**
@@ -29,6 +30,7 @@ class SensorLink(private val context: Context, private val device: BluetoothDevi
     private var gatt: BluetoothGatt? = null
     private val cadence = CadenceMeter()
     private var beats = 0
+    private var longAnswer = ByteArray(0)
 
     private val giveUpWaiting = Runnable {
         Recorder.log("$name: no answer")
@@ -40,10 +42,42 @@ class SensorLink(private val context: Context, private val device: BluetoothDevi
         private var lastBeats = -1
 
         override fun run() {
+            if (measuringOxygen) {
+                write(Band.KEEP_MEASURING_OXYGEN)
+                handler.postDelayed(this, 25_000)
+                return
+            }
             // Without a single reading since the last time the band has probably stopped.
             write(if (beats == lastBeats) Band.START else Band.CONTINUE)
             lastBeats = beats
             handler.postDelayed(this, 25_000)
+        }
+    }
+
+    private var measuringOxygen = false
+
+    private val stopOxygen = Runnable {
+        measuringOxygen = false
+        write(Band.STOP_OXYGEN)
+        write(Band.START) // Measuring oxygen interrupts the heart rate.
+        Recorder.oxygenBusy(false)
+    }
+
+    private fun measureOxygen() {
+        measuringOxygen = true
+        Recorder.oxygenBusy(true)
+        write(Band.MEASURE_OXYGEN)
+        handler.removeCallbacks(stopOxygen)
+        handler.postDelayed(stopOxygen, 45_000)
+    }
+
+    /** The band measures oxygen by itself now and then, if Gadgetbridge has switched that on. */
+    private val askSlow = object : Runnable {
+        override fun run() {
+            longAnswer = ByteArray(0)
+            write(Band.BATTERY)
+            write(Band.ASK_OXYGEN, Band.LONG_SERVICE, Band.LONG_WRITE)
+            handler.postDelayed(this, 10 * 60_000)
         }
     }
 
@@ -70,8 +104,12 @@ class SensorLink(private val context: Context, private val device: BluetoothDevi
         closed = true
         handler.removeCallbacks(keepGoing)
         handler.removeCallbacks(wakeBike)
+        handler.removeCallbacks(askSlow)
         waiting.clear()
-        if (has(Band.SERVICE)) write(Band.STOP)
+        if (has(Band.SERVICE)) {
+            Recorder.measureOxygen = null
+            write(Band.STOP)
+        }
         handler.postDelayed({
             handler.removeCallbacksAndMessages(null)
             gatt?.disconnect()
@@ -90,6 +128,7 @@ class SensorLink(private val context: Context, private val device: BluetoothDevi
         } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
             handler.removeCallbacks(keepGoing)
             handler.removeCallbacks(wakeBike)
+            handler.removeCallbacks(askSlow)
             handler.removeCallbacks(giveUpWaiting)
             waiting.clear()
             busy = false
@@ -125,6 +164,36 @@ class SensorLink(private val context: Context, private val device: BluetoothDevi
             write(Band.START)
             handler.removeCallbacks(keepGoing)
             handler.postDelayed(keepGoing, 25_000)
+            listen(Band.LONG_SERVICE, Band.LONG_NOTIFY)
+            handler.removeCallbacks(askSlow)
+            handler.postDelayed(askSlow, 3_000)
+            Recorder.measureOxygen = ::measureOxygen
+        }
+    }
+
+    private fun bandSaid(value: ByteArray) {
+        Band.heartRate(value)?.let {
+            beats++
+            Recorder.heartRate(it)
+        }
+        Band.battery(value)?.let { Recorder.battery(name, it) }
+        Band.steps(value)?.let(Recorder::steps)
+        Band.oxygen(value)?.takeIf { it > 0 }?.let {
+            Recorder.oxygen(it)
+            handler.removeCallbacks(stopOxygen)
+            stopOxygen.run()
+        }
+    }
+
+    private fun bandSaidMore(value: ByteArray) {
+        longAnswer = if (Band.longSize(value) != null && longAnswer.isEmpty()) value else longAnswer + value
+        val size = Band.longSize(longAnswer)
+        // An answer to something else, or one that lost its beginning.
+        if (size == null || longAnswer.size > 4_096) {
+            longAnswer = ByteArray(0)
+        } else if (longAnswer.size >= size) {
+            Band.oxygenHistory(longAnswer.copyOf(size), ZonedDateTime.now())?.let(Recorder::earlierOxygen)
+            longAnswer = ByteArray(0)
         }
     }
 
@@ -195,19 +264,16 @@ class SensorLink(private val context: Context, private val device: BluetoothDevi
     override fun onCharacteristicChanged(gatt: BluetoothGatt, source: BluetoothGattCharacteristic, value: ByteArray) {
         Recorder.log("$name: < ${value.toHexString()}")
         when (source.uuid) {
-            Band.NOTIFY -> Band.heartRate(value)?.let {
-                beats++
-                Recorder.heartRate(it)
-            }
+            Band.NOTIFY -> bandSaid(value)
+            Band.LONG_NOTIFY -> bandSaidMore(value)
             StandardHeartRate.NOTIFY -> StandardHeartRate.heartRate(value)?.let(Recorder::heartRate)
             ExerciseBike.NOTIFY -> {
                 bikeSpoke = true
-                // Speed and power stay out: a sensor on the crank makes them up from the cadence.
-                ExerciseBike.data(value)?.cadence?.let(Recorder::cadence)
+                ExerciseBike.data(value)?.let { Recorder.pedals(it.cadence, it.speed, it.power) }
             }
             CyclingSensor.NOTIFY -> CyclingSensor.crank(value)
                 ?.let { cadence.update(it, System.currentTimeMillis()) }
-                ?.let(Recorder::cadence)
+                ?.let { Recorder.pedals(it) }
         }
     }
 }

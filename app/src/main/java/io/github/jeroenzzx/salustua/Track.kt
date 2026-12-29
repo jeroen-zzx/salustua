@@ -85,12 +85,12 @@ fun Workout.paceNow(now: Long): Long? {
 }
 
 /** Drops places that are too vague, impossible to reach that fast, or no real movement. */
-fun acceptable(last: Point?, new: Point, accuracy: Float): Boolean {
+fun acceptable(last: Point?, new: Point, accuracy: Float, fastest: Double = 12.5): Boolean {
     if (accuracy > 25) return false
     if (last == null) return true
     val seconds = (new.at - last.at) / 1000.0
     val metres = metresBetween(last, new)
-    return seconds > 0 && metres >= maxOf(5.0, accuracy / 2.0) && metres / seconds < 12.5
+    return seconds > 0 && metres >= maxOf(5.0, accuracy / 2.0) && metres / seconds < fastest
 }
 
 /** Pauses after eight seconds without speed, from the moment that began, and goes on when moving again. */

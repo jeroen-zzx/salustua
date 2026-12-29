@@ -45,7 +45,7 @@ class MeasureService : Service() {
         Recorder.begin(this, sport)
         links = Recorder.chosen.map { SensorLink(this, it) }
         links?.forEach(SensorLink::open)
-        if (sport == Sport.RUNNING && mayLocate()) run = RunSensors(this).apply { open() }
+        if (sport.gps && mayLocate()) run = RunSensors(this, sport).apply { open() }
         handler.postDelayed(keepDraft, 30_000)
         if (intent?.getBooleanExtra(DEMO, false) == true && BuildConfig.DEBUG) demo()
         return START_NOT_STICKY
@@ -81,7 +81,9 @@ class MeasureService : Service() {
                 Band.heartRate(Band.packet(0x1e, 110 + second % 20))?.let(Recorder::heartRate)
                 // 25 km/h, 80 turns per minute and 120 watts.
                 val packet = byteArrayOf(0x44, 0, 0xc4.toByte(), 0x09, 160.toByte(), 0, 120, 0)
-                ExerciseBike.data(packet)?.cadence?.let(Recorder::cadence)
+                ExerciseBike.data(packet)?.let { Recorder.pedals(it.cadence, it.speed, it.power) }
+                if (second == 5) Recorder.oxygen(97)
+                Recorder.steps(1_000 + second * 2)
                 handler.postDelayed(this, 1_000)
             }
         }

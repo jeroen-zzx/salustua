@@ -83,11 +83,18 @@ fun TrainScreen(onEnterRowing: () -> Unit) = Page(stringResource(R.string.train)
     QuietButton(stringResource(R.string.enter_rowing), onEnterRowing)
 }
 
+private val RECORDED = Sport.entries - Sport.OTHER
+
 private val Sport.icon
     get() = when (this) {
         Sport.BIKE -> Icons.Bike
         Sport.ROWING -> Icons.Waves
-        else -> Icons.Route
+        Sport.RUNNING -> Icons.Route
+        Sport.WALKING -> Icons.Steps
+        Sport.CYCLING -> Icons.Bicycle
+        Sport.TENNIS, Sport.PADEL -> Icons.Racket
+        Sport.STRENGTH -> Icons.Dumbbell
+        Sport.OTHER -> Icons.Pulse
     }
 
 @Composable
@@ -122,18 +129,23 @@ private fun StartWorkout() {
     }
 
     Panel {
-        listOf(Sport.BIKE, Sport.ROWING, Sport.RUNNING).forEachIndexed { index, option ->
-            if (index > 0) Hairline()
-            ChoiceRow(stringResource(option.title), sport == option, option.icon) {
-                sport = option
-                settings.lastSport = option
-            }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            RECORDED.chunked(2).forEach { pair -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { option ->
+                    Box(Modifier.weight(1f)) {
+                        ChoiceRow(stringResource(option.title), sport == option, option.icon) {
+                            sport = option
+                            settings.lastSport = option
+                        }
+                    }
+                }
+            } }
         }
         if (refused) Text(stringResource(R.string.place_refused), color = MaterialTheme.colorScheme.error)
         PrimaryButton(
             stringResource(R.string.start),
             {
-                if (sport == Sport.RUNNING && !context.may(Manifest.permission.ACCESS_FINE_LOCATION)) {
+                if (sport.gps && !context.may(Manifest.permission.ACCESS_FINE_LOCATION)) {
                     askPlace.launch(
                         arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
                     )

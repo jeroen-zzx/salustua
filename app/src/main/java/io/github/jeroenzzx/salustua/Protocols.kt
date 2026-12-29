@@ -1,5 +1,7 @@
 package io.github.jeroenzzx.salustua
 
+import java.time.ZonedDateTime
+import java.time.temporal.ChronoUnit
 import java.util.UUID
 
 private fun standardId(short: String) = UUID.fromString("0000$short-0000-1000-8000-00805f9b34fb")
@@ -19,7 +21,26 @@ object Band {
     val WRITE: UUID = UUID.fromString("6e400002-b5a3-f393-e0a9-e50e24dcca9e")
     val NOTIFY: UUID = UUID.fromString("6e400003-b5a3-f393-e0a9-e50e24dcca9e")
 
+    /** A second door, for answers longer than one packet. */
+    val LONG_SERVICE: UUID = UUID.fromString("de5bf728-d711-4e47-af26-65e3012a5dc7")
+    val LONG_WRITE: UUID = UUID.fromString("de5bf72a-d711-4e47-af26-65e3012a5dc7")
+    val LONG_NOTIFY: UUID = UUID.fromString("de5bf729-d711-4e47-af26-65e3012a5dc7")
+
     private const val LIVE_HEART_RATE = 0x1e
+    private const val MEASURE = 0x69
+    private const val OXYGEN = 0x03
+    private const val LONG = 0xbc
+    private const val OXYGEN_HISTORY = 0x2a
+
+    val BATTERY = packet(0x03)
+
+    /** From colmi_r02_client by tahnok, which has it for the rings. Not proven for the H59. */
+    val MEASURE_OXYGEN = packet(MEASURE, OXYGEN, 0x01)
+    val KEEP_MEASURING_OXYGEN = packet(MEASURE, OXYGEN, 0x03)
+    val STOP_OXYGEN = packet(0x6a, OXYGEN)
+
+    /** Asks for the oxygen the band measured by itself, per hour. */
+    val ASK_OXYGEN = byteArrayOf(LONG.toByte(), OXYGEN_HISTORY.toByte(), 1, 0, 0xff.toByte(), 0, 0xff.toByte())
 
     val START = packet(LIVE_HEART_RATE, 0x01)
     val STOP = packet(LIVE_HEART_RATE, 0x02)
@@ -34,6 +55,48 @@ object Band {
         contents.forEachIndexed { at, value -> packet[at] = value.toByte() }
         packet[15] = contents.sum().toByte()
         return packet
+    }
+
+    /** Percentage left, or null for another message. */
+    fun battery(packet: ByteArray): Int? =
+        if (packet.size >= 3 && packet.uint8(0) == 0x03) packet.uint8(1).takeIf { it in 0..100 } else null
+
+    /** Steps since midnight, which the band sends by itself while walking. */
+    fun steps(packet: ByteArray): Int? =
+        if (packet.size >= 5 && packet.uint8(0) == 0x73 && packet.uint8(1) == 0x12) {
+            (packet.uint8(2) shl 16) or (packet.uint8(3) shl 8) or packet.uint8(4)
+        } else {
+            null
+        }
+
+    /** A percentage, 0 while still measuring, or null for another message or a failure. */
+    fun oxygen(packet: ByteArray): Int? =
+        if (packet.size >= 4 && packet.uint8(0) == MEASURE && packet.uint8(1) == OXYGEN && packet.uint8(2) == 0) {
+            packet.uint8(3).takeIf { it == 0 || it in 60..100 }
+        } else {
+            null
+        }
+
+    /** How long the long answer that starts with [packet] will be, or null when it is not one. */
+    fun longSize(packet: ByteArray): Int? =
+        if (packet.size >= 4 && packet.uint8(0) == LONG) packet.uint16(2) + 6 else null
+
+    /** The latest oxygen in the history, with its hour: [now] is only used for the date. */
+    fun oxygenHistory(answer: ByteArray, now: ZonedDateTime): Reading? {
+        if (longSize(answer) == null || answer.uint8(1) != OXYGEN_HISTORY) return null
+        val found = mutableListOf<Reading>()
+        // Per day its distance to today, and then lowest and highest for each hour.
+        for (day in 6..answer.size - 49 step 49) {
+            val date = now.minusDays(answer.uint8(day).toLong()).truncatedTo(ChronoUnit.DAYS)
+            for (hour in 0..23) {
+                val low = answer.uint8(day + 1 + 2 * hour)
+                val high = answer.uint8(day + 2 + 2 * hour)
+                if (low in 60..100 && high in 60..100) {
+                    found += Reading(date.withHour(hour).toInstant().toEpochMilli(), (low + high + 1) / 2)
+                }
+            }
+        }
+        return found.maxByOrNull { it.at }
     }
 
     /** Beats per minute, or null for another message or while the band has no reading yet. */

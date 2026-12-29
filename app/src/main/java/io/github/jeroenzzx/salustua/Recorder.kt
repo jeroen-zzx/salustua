@@ -11,6 +11,7 @@ import java.io.File
 import java.time.Instant
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
+import kotlin.math.roundToInt
 
 enum class PlaceState { SEARCHING, VAGUE, GOOD, OFF }
 
@@ -26,6 +27,12 @@ data class Live(
     /** From the heights in the track to metres above the sea, and over how many readings that was averaged. */
     val offset: Double = 0.0,
     val offsets: Int = 0,
+    val battery: Map<String, Int> = emptyMap(),
+    /** Measured by the band before this workout or in between. */
+    val earlierOxygen: Reading? = null,
+    val oxygenBusy: Boolean = false,
+    /** What the band counted since midnight at the last message. */
+    val stepsToday: Int? = null,
     val links: Map<String, LinkState> = emptyMap(),
 ) {
     /** As it would be when it ended at this moment. */
@@ -50,6 +57,10 @@ object Recorder {
     /** What the service connects to when it starts. */
     var chosen: List<BluetoothDevice> = emptyList()
 
+    /** Starts a measurement of oxygen, as long as a band is connected. */
+    var measureOxygen: (() -> Unit)? = null
+
+    private var profile = Profile()
     private var logFile: File? = null
 
     private fun draft(context: Context) = File(context.filesDir, "draft.json")
@@ -61,6 +72,7 @@ object Recorder {
         folder.listFiles()?.sortedByDescending { it.name }?.drop(9)?.forEach { it.delete() }
         val name = LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))
         logFile = File(folder, "salustua-$name.txt")
+        profile = context.app.settings.profile.value
         val now = System.currentTimeMillis()
         state.value = Live(Workout(sport, now, now))
         log("Salustua ${BuildConfig.VERSION_NAME}, ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, $sport")
@@ -112,7 +124,53 @@ object Recorder {
 
     fun heartRate(value: Int) = add { it.copy(heartRate = it.heartRate + Reading(now(), value)) }
 
-    fun cadence(value: Int) = add { it.copy(cadence = it.cadence + Reading(now(), value)) }
+    /** What a bike sensor says at one moment: turns per minute, km/h and watts. */
+    fun pedals(cadence: Int?, speed: Double? = null, power: Int? = null) = add { workout ->
+        val at = now()
+        val perTurn = profile.metresPerTurn ?: Profile.METRES_PER_TURN.takeIf { speed == null }
+        val kmh = if (perTurn != null) cadence?.let { it * perTurn * 0.06 } else speed
+        workout.copy(
+            cadence = if (cadence == null) workout.cadence else workout.cadence + Reading(at, cadence),
+            // Outside GPS knows better.
+            speed = if (kmh == null || workout.sport.gps) workout.speed
+            else workout.speed + Reading(at, (kmh * 10).roundToInt()),
+            power = if (power == null) workout.power else workout.power + Reading(at, power),
+        )
+    }
+
+    fun groundSpeed(metresPerSecond: Float) =
+        add { it.copy(speed = it.speed + Reading(now(), (metresPerSecond * 36).roundToInt())) }
+
+    /** Also during a pause: that is when there is time to measure it. */
+    fun oxygen(value: Int) = state.update {
+        if (it?.running != true) return@update it
+        it.copy(workout = it.workout.copy(oxygen = it.workout.oxygen + Reading(now(), value)))
+    }
+
+    fun earlierOxygen(reading: Reading) = state.update { it?.copy(earlierOxygen = reading) }
+
+    fun oxygenBusy(busy: Boolean) = state.update { it?.copy(oxygenBusy = busy) }
+
+    fun battery(name: String, level: Int) = state.update { it?.copy(battery = it.battery + (name to level)) }
+
+    /** The band counts from midnight, so only the difference belongs to the workout. */
+    fun steps(today: Int) = state.update { live ->
+        if (live?.running != true) return@update live
+        val new = (today - (live.stepsToday ?: today)).coerceAtLeast(0)
+        val steps = (live.workout.steps ?: 0) + if (live.pausedAt == null) new else 0
+        live.copy(stepsToday = today, workout = live.workout.copy(steps = steps))
+    }
+
+    fun mark(effort: Effort) = state.update {
+        if (it?.running == true) it.copy(workout = it.workout.marked(now(), effort)) else it
+    }
+
+    /** [winner] is 1 for us and 2 for them, or null to take the last point back. */
+    fun rally(winner: Int?) = state.update {
+        if (it?.running != true) return@update it
+        val rallies = it.workout.rallies
+        it.copy(workout = it.workout.copy(rallies = if (winner == null) rallies.dropLast(1) else rallies + winner))
+    }
 
     fun point(point: Point, barometer: Boolean) =
         add { it.copy(track = it.track + point, barometer = barometer) }

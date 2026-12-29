@@ -29,12 +29,19 @@ private fun ComponentActivity.show(content: @Composable () -> Unit) {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        hideFromRecents(app.settings.lock)
         show { Screens() }
     }
 
     override fun onStart() {
         super.onStart()
+        Lock.back()
         app.scope.launch { app.health.sync() }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        Lock.left()
     }
 }
 
@@ -52,6 +59,7 @@ class PrivacyActivity : ComponentActivity() {
 private val Tabs = listOf(
     Tab(R.string.train, Icons.Pulse),
     Tab(R.string.history, Icons.Bars),
+    Tab(R.string.health, Icons.Heart),
     Tab(R.string.profile, Icons.Person),
     Tab(R.string.settings, Icons.Sliders),
 )
@@ -79,6 +87,8 @@ private fun Screens() {
         }
         return
     }
+    // A workout that is running stays within reach, so stopping it never waits for a fingerprint.
+    if (app.settings.lock && !Lock.open) return LockScreen()
     BackHandler(enabled = open != null || tab != 0) { if (open != null) open = null else tab = 0 }
     Shell(Tabs, tab, {
         tab = it
@@ -91,7 +101,8 @@ private fun Screens() {
                 workout != null -> WorkoutScreen(workout) { open = null }
                 tab == 0 -> TrainScreen { open = ENTER_ROWING }
                 tab == 1 -> HistoryScreen(workouts) { open = it.toString() }
-                tab == 2 -> ProfileScreen()
+                tab == 2 -> HealthScreen(workouts)
+                tab == 3 -> ProfileScreen()
                 else -> SettingsScreen()
             }
         }

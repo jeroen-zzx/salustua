@@ -25,7 +25,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Path
@@ -40,15 +39,15 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import java.io.File
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 val Sport.title
     get() = when (this) {
@@ -58,6 +57,9 @@ val Sport.title
         Sport.WALKING -> R.string.walking
         Sport.CYCLING -> R.string.cycling
         Sport.OTHER -> R.string.other_sport
+        Sport.TENNIS -> R.string.tennis
+        Sport.PADEL -> R.string.padel
+        Sport.STRENGTH -> R.string.strength
     }
 
 fun durationText(seconds: Long): String =
@@ -68,7 +70,7 @@ fun durationText(seconds: Long): String =
 fun distanceText(metres: Int) =
     if (metres < 1000) stringResource(R.string.metres, metres) else stringResource(R.string.kilometres, metres / 1000.0)
 
-private fun paceText(seconds: Long?) = if (seconds == null) "–" else "%d:%02d".format(seconds / 60, seconds % 60)
+fun paceText(seconds: Long?) = if (seconds == null) "–" else "%d:%02d".format(seconds / 60, seconds % 60)
 
 fun dateText(at: Long): String = DateTimeFormatter.ofLocalizedDateTime(FormatStyle.MEDIUM, FormatStyle.SHORT)
     .format(Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()))
@@ -88,8 +90,10 @@ fun RecordingScreen(live: Live) = Page(
         live.pausedAt != null -> " · " + stringResource(R.string.paused)
         else -> ""
     },
+    widest = 1100.dp,
 ) {
     val context = LocalContext.current
+    val settings = context.app.settings
     val view = LocalView.current
     DisposableEffect(view) {
         view.keepScreenOn = true
@@ -105,27 +109,39 @@ fun RecordingScreen(live: Live) = Page(
     val workout = live.workout
     val paused = live.pausedAt != null
     val soFar = live.until(maxOf(now, workout.start))
-    Panel {
-        Value(R.string.duration, durationText(soFar.seconds))
-        if (workout.sport == Sport.RUNNING) {
-            Hairline()
-            val metres = workout.metres ?: 0
-            Value(R.string.distance, "%.2f km".format(metres / 1000.0))
-            Hairline()
-            val average = if (metres >= 50) soFar.seconds * 1000 / metres else null
-            Value(
-                R.string.pace, paceText(if (paused) null else workout.paceNow(now)),
-                average?.let { stringResource(R.string.average_text, paceText(it)) },
-            )
-        }
-        Hairline()
-        LiveValue(R.string.heart_rate, workout.heartRate, now)
-        if (workout.sport == Sport.BIKE || workout.cadence.isNotEmpty()) {
-            Hairline()
-            LiveValue(R.string.cadence, workout.cadence, now)
+    val wide = isWide()
+    var tiles by remember(workout.sport, wide) { mutableStateOf(settings.meters(workout.sport, wide)) }
+    var edit by rememberSaveable { mutableStateOf(false) }
+
+    fun arrange(new: List<Tile>) {
+        tiles = new
+        settings.saveMeters(workout.sport, wide, new)
+    }
+
+    MeterBoard(live, soFar, now, tiles, edit, ::arrange)
+    if (edit) {
+        SpareMeters(workout.sport, tiles, ::arrange) {
+            settings.saveMeters(workout.sport, wide, null)
+            tiles = settings.meters(workout.sport, wide)
         }
     }
-    if (workout.sport == Sport.RUNNING) {
+    if (workout.sport.phases) PhaseKeys(live)
+    if (workout.sport.racket) ScoreKeys(workout, workout.sport == Sport.PADEL && settings.goldenPoint)
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        val large = Modifier.weight(1f).heightIn(min = 64.dp)
+        SecondaryButton(
+            stringResource(if (paused) R.string.resume else R.string.pause),
+            { if (paused) Recorder.resume() else Recorder.pause() }, large,
+        )
+        PrimaryButton(stringResource(R.string.stop), { MeasureService.stop(context) }, large)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+        QuietButton(stringResource(if (edit) R.string.done_editing else R.string.arrange), { edit = !edit })
+        if (Recorder.measureOxygen != null && !live.oxygenBusy) {
+            QuietButton(stringResource(R.string.measure_oxygen), { Recorder.measureOxygen?.invoke() })
+        }
+    }
+    if (workout.sport.gps) {
         Text(
             stringResource(
                 when (live.place) {
@@ -138,33 +154,10 @@ fun RecordingScreen(live: Live) = Page(
             color = Fold.Quiet,
         )
     }
-    live.links.forEach { (name, link) -> Text("$name: ${stringResource(link.text)}", color = Fold.Quiet) }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        val large = Modifier.weight(1f).heightIn(min = 64.dp)
-        SecondaryButton(
-            stringResource(if (paused) R.string.resume else R.string.pause),
-            { if (paused) Recorder.resume() else Recorder.pause() }, large,
-        )
-        PrimaryButton(stringResource(R.string.stop), { MeasureService.stop(context) }, large)
+    live.links.forEach { (name, link) ->
+        val battery = live.battery[name]?.let { " · $it%" }.orEmpty()
+        Text("$name: ${stringResource(link.text)}$battery", color = Fold.Quiet)
     }
-}
-
-@Composable
-private fun LiveValue(title: Int, readings: List<Reading>, now: Long) {
-    // An old value looks like a live one, so it goes after ten seconds.
-    val value = readings.lastOrNull()?.takeIf { now - it.at < 10_000 }?.value
-    Value(title, value?.toString() ?: "–", readings.average()?.let { stringResource(R.string.average, it) })
-}
-
-@Composable
-private fun Value(title: Int, value: String, note: String? = null) = Row(
-    Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically,
-) {
-    Column {
-        Text(stringResource(title), color = Fold.Quiet)
-        if (note != null) Text(note, style = MaterialTheme.typography.bodySmall, color = Fold.Quiet)
-    }
-    Text(value, style = MaterialTheme.typography.displayLarge)
 }
 
 /** Stores a workout, and hands it to Health Connect when that goes by itself. */
@@ -278,7 +271,11 @@ fun WorkoutScreen(workout: Workout, onBack: () -> Unit) = Page(stringResource(wo
     Panel {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             workout.metres?.takeIf { workout.rowing == null && it > 0 }?.let {
-                Fact(R.string.distance, distanceText(it))
+                val far = distanceText(it)
+                Fact(R.string.distance, if (workout.distanceIsGuess) stringResource(R.string.about, far) else far)
+                if (workout.sport in setOf(Sport.BIKE, Sport.CYCLING) && workout.seconds > 0) {
+                    Fact(R.string.average_speed, stringResource(R.string.kmh, it * 3.6 / workout.seconds))
+                }
                 if (workout.sport in setOf(Sport.RUNNING, Sport.WALKING)) {
                     Fact(R.string.pace, stringResource(R.string.per_km, paceText(workout.seconds * 1000 / it)))
                 }
@@ -288,6 +285,15 @@ fun WorkoutScreen(workout: Workout, onBack: () -> Unit) = Page(stringResource(wo
                 Fact(R.string.weather, stringResource(R.string.weather_text, it.celsius, it.humidity, it.windKmh))
             }
             Fact(R.string.duration, durationText(workout.seconds))
+            if (workout.rallies.isNotEmpty()) {
+                val score = score(workout.rallies, workout.sport == Sport.PADEL && app.settings.goldenPoint)
+                Fact(R.string.score, setsText(score) + "  ${score.games.first}-${score.games.second}")
+            }
+            Fact(R.string.average_heart, workout.heartRate.average()?.let { stringResource(R.string.bpm, it) })
+            Fact(R.string.average_power, workout.power.average()?.let { stringResource(R.string.about_watts, it) })
+            Fact(R.string.turns, remember(workout) { workout.turns() }?.toString())
+            Fact(R.string.steps, workout.steps?.takeIf { it > 0 }?.toString())
+            Fact(R.string.oxygen, workout.oxygen.average()?.let { "$it%" })
             Fact(R.string.calories, workout.kcal?.let { stringResource(R.string.about_kcal, it) })
             workout.rowing?.let {
                 Fact(R.string.level_short, it.level.toString())
@@ -300,18 +306,20 @@ fun WorkoutScreen(workout: Workout, onBack: () -> Unit) = Page(stringResource(wo
             }
         }
     }
+    val parts = remember(workout) { workout.parts() }
+    if (parts.isNotEmpty()) PartsPanel(parts, workout.sport)
     if (splits.size > 1 || splits.any { it.metres == 1000 }) {
         Panel(stringResource(R.string.splits)) {
             splits.forEachIndexed { index, split ->
                 if (index > 0) Hairline()
                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                     Text(if (split.metres == 1000) "${index + 1}" else distanceText(split.metres))
-                    Text(stringResource(R.string.per_km, paceText(split.seconds * 1000 / split.metres)))
+                    Text(rateText(workout.sport, split.metres, split.seconds))
                 }
             }
         }
     }
-    if (workout.kcal == null) Text(stringResource(R.string.kcal_needs_profile))
+    if (workout.kcal == null) Text(stringResource(R.string.kcal_needs_profile), color = Fold.Quiet)
     if (workout.rowing != null) {
         val measured = workout.rowing.forceKg != Profile.guessedForce(workout.rowing.level)
         Text(
@@ -320,6 +328,12 @@ fun WorkoutScreen(workout: Workout, onBack: () -> Unit) = Page(stringResource(wo
         )
     }
     Chart(R.string.heart_rate, workout.heartRate, workout)
+    val highest = profile.highestHeartRate(Instant.ofEpochMilli(workout.start).atZone(ZoneId.systemDefault()).year)
+    if (highest != null && workout.heartRate.isNotEmpty()) {
+        Panel(stringResource(R.string.zones)) { ZoneRows(remember(workout, highest) { workout.zones(highest) }, highest) }
+    }
+    Chart(R.string.speed_kmh, remember(workout) { workout.speed.map { it.copy(value = (it.value / 10.0).roundToInt()) } }, workout)
+    Chart(R.string.power_watts, workout.power, workout)
     Chart(R.string.cadence, workout.cadence, workout)
     Chart(R.string.altitude, remember(workout) { workout.track.mapNotNull { p -> p.alt?.let { Reading(p.at, it.roundToInt()) } } }, workout)
 
@@ -376,6 +390,45 @@ fun Context.share(file: File, type: String) {
     startActivity(Intent.createChooser(send, null))
 }
 
+/** Minutes per kilometre on foot, km/h on wheels. */
+@Composable
+private fun rateText(sport: Sport, metres: Int, seconds: Long) =
+    if (sport == Sport.BIKE || sport == Sport.CYCLING) stringResource(R.string.kmh, metres * 3.6 / seconds.coerceAtLeast(1))
+    else stringResource(R.string.per_km, paceText(seconds * 1000 / metres.coerceAtLeast(1)))
+
+/** Every phase in order, and then per kind added up. */
+@Composable
+private fun PartsPanel(parts: List<Part>, sport: Sport) = Panel(stringResource(R.string.phases)) {
+    @Composable
+    fun line(title: String, seconds: Long, metres: Int?, beats: Int?) = Column(Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+            Text(title)
+            Text(durationText(seconds), style = MaterialTheme.typography.titleMedium)
+        }
+        val rest = listOfNotNull(
+            metres?.takeIf { it > 0 }?.let { distanceText(it) },
+            metres?.takeIf { it >= 20 }?.let { rateText(sport, it, seconds) },
+            beats?.let { stringResource(R.string.bpm, it) },
+        )
+        if (rest.isNotEmpty()) Text(rest.joinToString(" · "), color = Fold.Quiet, style = MaterialTheme.typography.bodySmall)
+    }
+    parts.forEachIndexed { index, part ->
+        if (index > 0) Hairline()
+        line(
+            part.effort?.let { stringResource(it.title(sport)) } ?: stringResource(R.string.no_phase),
+            part.seconds, part.metres, part.heartRate,
+        )
+    }
+    val kinds = parts.filter { it.effort != null }.groupBy { it.effort }
+    if (kinds.values.any { it.size > 1 }) {
+        Text(stringResource(R.string.added_up), Modifier, Fold.Amber, style = MaterialTheme.typography.titleMedium)
+        kinds.toSortedMap(compareBy { it }).forEach { (effort, same) ->
+            val metres = same.mapNotNull { it.metres }.takeIf { it.isNotEmpty() }?.sum()
+            line("${same.size} × ${stringResource(effort!!.title(sport))}", same.sumOf { it.seconds }, metres, null)
+        }
+    }
+}
+
 @Composable
 private fun Fact(title: Int, value: String?) {
     if (value == null) return
@@ -413,6 +466,11 @@ private fun Chart(title: Int, readings: List<Reading>, workout: Workout) {
                 for (line in 0..6) {
                     val x = size.width * line / 6
                     drawLine(Fold.Rim, Offset(x, 0f), Offset(x, size.height))
+                }
+                // A line where a new phase began.
+                workout.marks.forEach {
+                    val x = (it.at - workout.start) / time * size.width
+                    drawLine(Fold.Sand.copy(alpha = 0.35f), Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
                 }
                 drawPath(path, Fold.Amber, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             }

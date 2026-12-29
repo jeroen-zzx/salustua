@@ -12,11 +12,16 @@ import androidx.health.connect.client.records.ExerciseSegment
 import androidx.health.connect.client.records.ExerciseSessionRecord
 import androidx.health.connect.client.records.HeartRateRecord
 import androidx.health.connect.client.records.HeightRecord
+import androidx.health.connect.client.records.OxygenSaturationRecord
 import androidx.health.connect.client.records.Record
+import androidx.health.connect.client.records.RestingHeartRateRecord
+import androidx.health.connect.client.records.SleepSessionRecord
+import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
 import androidx.health.connect.client.records.WeightRecord
 import androidx.health.connect.client.records.metadata.Device
 import androidx.health.connect.client.records.metadata.Metadata
+import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
 import androidx.health.connect.client.request.ReadRecordsRequest
 import androidx.health.connect.client.time.TimeRangeFilter
 import androidx.health.connect.client.units.Energy
@@ -26,8 +31,18 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
+import java.time.Period
 import java.time.ZoneId
 import kotlin.math.roundToInt
+
+data class Day(
+    val date: LocalDate,
+    val steps: Int? = null,
+    val sleepMinutes: Int? = null,
+    val restingHeartRate: Int? = null,
+    val oxygen: Int? = null,
+)
 
 /** Hands workouts to Health Connect. Every record has a fixed name, so saving again replaces it. */
 class HealthStore(private val context: Context, private val workouts: WorkoutStore, private val settings: Settings) {
@@ -93,6 +108,9 @@ class HealthStore(private val context: Context, private val workouts: WorkoutSto
                     Sport.RUNNING -> ExerciseSessionRecord.EXERCISE_TYPE_RUNNING
                     Sport.WALKING -> ExerciseSessionRecord.EXERCISE_TYPE_WALKING
                     Sport.CYCLING -> ExerciseSessionRecord.EXERCISE_TYPE_BIKING
+                    // Health Connect does not know padel.
+                    Sport.TENNIS, Sport.PADEL -> ExerciseSessionRecord.EXERCISE_TYPE_TENNIS
+                    Sport.STRENGTH -> ExerciseSessionRecord.EXERCISE_TYPE_STRENGTH_TRAINING
                     Sport.OTHER -> ExerciseSessionRecord.EXERCISE_TYPE_OTHER_WORKOUT
                 },
                 title = context.getString(workout.sport.title),
@@ -158,7 +176,7 @@ class HealthStore(private val context: Context, private val workouts: WorkoutSto
                 metadata = about("calories"),
             )
         }
-        workout.metres?.takeIf { (workout.rowing == null || settings.shareRowingDistance) && it > 0 }?.let {
+        workout.metres?.takeIf { (!workout.distanceIsGuess || settings.shareRowingDistance) && it > 0 }?.let {
             records += DistanceRecord(
                 startTime = start,
                 startZoneOffset = zone,
@@ -193,6 +211,37 @@ class HealthStore(private val context: Context, private val workouts: WorkoutSto
             heights.maxByOrNull { it.time }?.let { (it.height.inMeters * 100).roundToInt() }
     }
 
+    /** Steps, sleep, resting heart rate and oxygen of the last four weeks, as far as other apps put them there. */
+    suspend fun days(): List<Day> {
+        val zone = ZoneId.systemDefault()
+        val first = LocalDate.now().minusDays(27)
+        val range = TimeRangeFilter.between(first.atStartOfDay(), LocalDate.now().plusDays(1).atStartOfDay())
+        val granted = granted()
+        val metrics = setOfNotNull(
+            StepsRecord.COUNT_TOTAL.takeIf { READ_STEPS in granted },
+            SleepSessionRecord.SLEEP_DURATION_TOTAL.takeIf { READ_SLEEP in granted },
+            RestingHeartRateRecord.BPM_AVG.takeIf { READ_RESTING in granted },
+        )
+        val totals = if (metrics.isEmpty()) emptyMap() else {
+            client.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(metrics, range, Period.ofDays(1)))
+                .associate { it.startTime.toLocalDate() to it.result }
+        }
+        val oxygen = if (READ_OXYGEN !in granted) emptyMap() else {
+            client.readRecords(ReadRecordsRequest(OxygenSaturationRecord::class, range)).records
+                .groupBy({ it.time.atZone(zone).toLocalDate() }, { it.percentage.value })
+        }
+        return (0L..27).map { first.plusDays(it) }.map { date ->
+            val total = totals[date]
+            Day(
+                date,
+                steps = total?.get(StepsRecord.COUNT_TOTAL)?.toInt(),
+                sleepMinutes = total?.get(SleepSessionRecord.SLEEP_DURATION_TOTAL)?.toMinutes()?.toInt(),
+                restingHeartRate = total?.get(RestingHeartRateRecord.BPM_AVG)?.toInt(),
+                oxygen = oxygen[date]?.average()?.roundToInt(),
+            )
+        }
+    }
+
     private fun name(id: Long, part: String) = "salustua-$id-$part"
 
     companion object {
@@ -206,6 +255,11 @@ class HealthStore(private val context: Context, private val workouts: WorkoutSto
         private const val ROUTE = HealthPermission.PERMISSION_WRITE_EXERCISE_ROUTE
         private val CLIMB = HealthPermission.getWritePermission(ElevationGainedRecord::class)
         val ALL = WRITE + ROUTE + CLIMB
+        private val READ_STEPS = HealthPermission.getReadPermission(StepsRecord::class)
+        private val READ_SLEEP = HealthPermission.getReadPermission(SleepSessionRecord::class)
+        private val READ_RESTING = HealthPermission.getReadPermission(RestingHeartRateRecord::class)
+        private val READ_OXYGEN = HealthPermission.getReadPermission(OxygenSaturationRecord::class)
+        val DAILY = setOf(READ_STEPS, READ_SLEEP, READ_RESTING, READ_OXYGEN)
         val BODY = setOf(
             HealthPermission.getReadPermission(WeightRecord::class),
             HealthPermission.getReadPermission(HeightRecord::class),
