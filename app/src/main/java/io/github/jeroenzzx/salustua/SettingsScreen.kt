@@ -1,5 +1,12 @@
 package io.github.jeroenzzx.salustua
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import android.net.Uri
 import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -21,76 +28,136 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
+/** The parts of the settings that are not about a sport. */
+private enum class General(val title: Int) {
+    SHARING(R.string.health_title), PRIVACY(R.string.privacy_title), LOOK(R.string.look_title), BACKUP(R.string.moving), LOG(R.string.log)
+}
+
+/** Unfolded, something is always open on the right. */
+private fun orFirst(part: String?) = part ?: RECORDED.first().name
+
+/** The way deeper into the settings, for the left side of the unfolded screen. */
 @Composable
-fun SettingsScreen() = Page(stringResource(R.string.settings)) {
-    val context = LocalContext.current
-    val app = context.app
-    val settings = app.settings
+fun ColumnScope.SettingsMenu(part: String?, onPart: (String) -> Unit) = Column(
+    Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(20.dp),
+) {
+    Text(stringResource(R.string.settings), Modifier.padding(bottom = 12.dp), style = MaterialTheme.typography.headlineMedium)
+    PartRows(orFirst(part), onPart)
+}
 
-    Panel(stringResource(R.string.health_title)) {
-        Text(stringResource(R.string.health_note), color = Fold.Quiet)
-        var automatic by remember { mutableStateOf(settings.autoHealthSince != null) }
-        val turnOn = rememberHealthAction(HealthStore.ALL) {
-            settings.autoHealthSince = System.currentTimeMillis()
-            automatic = true
-        }
-        ToggleRow(stringResource(R.string.auto_health), automatic) {
-            if (it) {
-                turnOn()
-            } else {
-                settings.autoHealthSince = null
-                automatic = false
+@Composable
+private fun PartRows(chosen: String?, onPart: (String) -> Unit) {
+    Text(stringResource(R.string.per_sport), Modifier.padding(vertical = 8.dp), Fold.Quiet, style = MaterialTheme.typography.bodySmall)
+    RECORDED.forEach { sport -> ChoiceRow(stringResource(sport.title), chosen == sport.name, sport.icon) { onPart(sport.name) } }
+    Text(stringResource(R.string.whole_app), Modifier.padding(vertical = 8.dp), Fold.Quiet, style = MaterialTheme.typography.bodySmall)
+    General.entries.forEach { ChoiceRow(stringResource(it.title), chosen == it.name) { onPart(it.name) } }
+}
+
+/** One [part], or on the cover screen the list of them when none is open. */
+@Composable
+fun SettingsScreen(part: String?, onPart: (String?) -> Unit) {
+    val wide = isWide()
+    if (part == null && !wide) {
+        Page(stringResource(R.string.settings)) { Panel { Column { PartRows(null, onPart) } } }
+        return
+    }
+    val open = orFirst(part)
+    val sport = RECORDED.find { it.name == open }
+    val general = General.entries.find { it.name == open } ?: General.LOG
+    Page(stringResource(sport?.title ?: general.title)) {
+        if (sport != null) SportSettings(sport) else when (general) {
+            General.SHARING -> Sharing()
+            General.PRIVACY -> Panel {
+                val settings = LocalContext.current.app.settings
+                LockRow()
+                Hairline()
+                var online by remember { mutableStateOf(settings.online) }
+                ToggleRow(stringResource(R.string.online), online, stringResource(R.string.online_note)) {
+                    settings.online = it
+                    online = it
+                }
             }
+            General.LOOK -> LookSettings()
+            General.BACKUP -> {
+                ByItself()
+                Moving()
+            }
+            General.LOG -> Log()
         }
-        Hairline()
-        var distance by remember { mutableStateOf(settings.shareRowingDistance) }
-        ToggleRow(stringResource(R.string.share_distance), distance) {
-            settings.shareRowingDistance = it
-            distance = it
+        if (!wide) SecondaryButton(stringResource(R.string.back), { onPart(null) })
+    }
+}
+
+@Composable
+private fun Sharing() = Panel {
+    val settings = LocalContext.current.app.settings
+    Text(stringResource(R.string.health_note), color = Fold.Quiet)
+    var automatic by remember { mutableStateOf(settings.autoHealthSince != null) }
+    val turnOn = rememberHealthAction(HealthStore.ALL) {
+        settings.autoHealthSince = System.currentTimeMillis()
+        automatic = true
+    }
+    ToggleRow(stringResource(R.string.auto_health), automatic) {
+        if (it) {
+            turnOn()
+        } else {
+            settings.autoHealthSince = null
+            automatic = false
         }
     }
+    Hairline()
+    var distance by remember { mutableStateOf(settings.shareRowingDistance) }
+    ToggleRow(stringResource(R.string.share_distance), distance) {
+        settings.shareRowingDistance = it
+        distance = it
+    }
+}
 
-    Panel(stringResource(R.string.safety)) { LockRow() }
+@Composable
+private fun Log() = Panel {
+    val context = LocalContext.current
+    Text(stringResource(R.string.share_note), color = Fold.Quiet)
+    SecondaryButton(
+        stringResource(R.string.share_log),
+        { Recorder.lastLog(context)?.let { context.share(it, "text/plain") } },
+    )
+    Text("Salustua ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall, color = Fold.Quiet)
+}
 
-    Panel(stringResource(R.string.outside)) {
-        var autoPause by remember { mutableStateOf(settings.autoPause) }
-        ToggleRow(stringResource(R.string.auto_pause), autoPause) {
-            settings.autoPause = it
-            autoPause = it
-        }
-        Hairline()
-        var speak by remember { mutableStateOf(settings.speakSplits) }
-        ToggleRow(stringResource(R.string.speak_splits), speak) {
-            settings.speakSplits = it
-            speak = it
-        }
-        Hairline()
-        var online by remember { mutableStateOf(settings.online) }
-        ToggleRow(stringResource(R.string.online), online, stringResource(R.string.online_note)) {
-            settings.online = it
-            online = it
+/** Backups without having to think of them. */
+@Composable
+private fun ByItself() = Panel(stringResource(R.string.auto_backup)) {
+    val app = LocalContext.current.app
+    var folder by remember { mutableStateOf(app.settings.backupFolder) }
+    var result by remember { mutableStateOf(app.settings.backupResult) }
+    val choose = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { chosen ->
+        if (chosen == null) return@rememberLauncherForActivityResult
+        app.backup.choose(chosen)
+        folder = chosen
+        result = null
+        app.scope.launch {
+            // Coming back from choosing a folder starts one as well. Whichever is first does it.
+            app.backup.run()
+            result = app.settings.backupResult
         }
     }
-
-    Panel(stringResource(R.string.padel)) {
-        var golden by remember { mutableStateOf(settings.goldenPoint) }
-        ToggleRow(stringResource(R.string.golden_point), golden) {
-            settings.goldenPoint = it
-            golden = it
-        }
-    }
-
-    LookSettings()
-
-    Moving()
-
-    Panel(stringResource(R.string.log)) {
-        Text(stringResource(R.string.share_note), color = Fold.Quiet)
-        SecondaryButton(
-            stringResource(R.string.share_log),
-            { Recorder.lastLog(context)?.let { context.share(it, "text/plain") } },
+    Text(stringResource(R.string.auto_backup_note, AutoBackup.KEPT), color = Fold.Quiet)
+    if (folder != null) {
+        Text(
+            when (val last = result) {
+                null -> stringResource(R.string.busy)
+                AutoBackup.FAILED -> stringResource(R.string.auto_backup_failed)
+                else -> stringResource(R.string.auto_backup_last, last)
+            },
+            color = if (result == AutoBackup.FAILED) MaterialTheme.colorScheme.error else Fold.Sand,
         )
-        Text("Salustua ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall, color = Fold.Quiet)
+    }
+    SecondaryButton(stringResource(if (folder == null) R.string.choose_folder else R.string.other_folder), { choose.launch(null) })
+    if (folder != null) {
+        QuietButton(stringResource(R.string.auto_backup_off), {
+            app.backup.choose(null)
+            folder = null
+        })
     }
 }
 
@@ -130,6 +197,7 @@ private fun Moving() {
             // A profile that was already filled in here wins from the one in a backup.
             found.firstNotNullOfOrNull { it.profile }
                 ?.takeIf { app.settings.profile.value == Profile() }?.let { app.settings.save(it) }
+            found.firstNotNullOfOrNull { it.settings }?.let(app.settings::import)
             resources.getString(R.string.imported, new.size, workouts.size - new.size, found.sumOf { it.unreadable })
         }
     }
@@ -138,7 +206,7 @@ private fun Moving() {
         run {
             val workouts = app.workouts.all.value
             checkNotNull(context.contentResolver.openOutputStream(uri, "wt")).use {
-                writeBackup(it, workouts, app.settings.profile.value)
+                writeBackup(it, workouts, app.settings.profile.value, app.settings.export())
             }
             resources.getString(R.string.backed_up, workouts.size)
         }

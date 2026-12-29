@@ -36,6 +36,7 @@ data class Live(
     val links: Map<String, LinkState> = emptyMap(),
     /** How many of the chosen sensors were not found yet. */
     val lookingFor: Int = 0,
+    val timer: IntervalTimer? = null,
 ) {
     /** As it would be when it ended at this moment. */
     fun until(now: Long) = if (!running) {
@@ -43,6 +44,9 @@ data class Live(
     } else {
         workout.copy(end = now, pauses = workout.pauses + listOfNotNull(pausedAt?.let { Pause(it, now) }))
     }
+
+    /** Milliseconds from the start until [now], without the pauses. */
+    fun moved(now: Long) = until(now).let { it.movingUntil(it.end) }
 
     /** Like [until], with the heights above the sea. */
     fun settled(now: Long) = until(now).let { workout ->
@@ -166,9 +170,20 @@ object Recorder {
         live.copy(stepsToday = today, workout = live.workout.copy(steps = steps))
     }
 
-    fun mark(effort: Effort) = state.update {
-        if (it?.running == true) it.copy(workout = it.workout.marked(now(), effort)) else it
+    fun mark(effort: Effort, guessed: Boolean = false) = state.update {
+        if (it?.running == true) it.copy(workout = it.workout.marked(now(), effort, guessed)) else it
     }
+
+    /** Starts the interval timer, or stops it without a [plan]. */
+    fun timer(plan: Plan?) = state.update { live ->
+        if (live?.running == true) live.copy(timer = plan?.let { IntervalTimer(it, live.moved(now())) }) else live
+    }
+
+    fun lifted(exercise: String, reps: Int, kg: Double) = state.update {
+        if (it?.running == true) it.copy(workout = it.workout.copy(sets = it.workout.sets + LiftSet(now(), exercise, reps, kg))) else it
+    }
+
+    fun undoSet() = state.update { it?.copy(workout = it.workout.copy(sets = it.workout.sets.dropLast(1))) }
 
     /** [winner] is 1 for us and 2 for them, or null to take the last point back. */
     fun rally(winner: Int?) = state.update {

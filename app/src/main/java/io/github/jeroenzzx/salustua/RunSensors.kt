@@ -10,23 +10,19 @@ import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.location.altitude.AltitudeConverter
-import android.media.AudioAttributes
 import android.os.Looper
-import android.speech.tts.TextToSpeech
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.util.Locale
 
 /** Position, air pressure and the voice while running. Everything happens on the main thread. */
-class RunSensors(private val context: Context, private val sport: Sport) : LocationListener, SensorEventListener {
+class RunSensors(private val context: Context, private val sport: Sport, private val voice: Voice) : LocationListener, SensorEventListener {
     private val app = context.app
     private val locations = context.getSystemService(LocationManager::class.java)
     private val sensors = context.getSystemService(SensorManager::class.java)
     private val barometer: Sensor? = sensors.getDefaultSensor(Sensor.TYPE_PRESSURE)
     private val autoPause = AutoPause()
     private var pressure: Float? = null
-    private var voice: TextToSpeech? = null
     private var spoken = 0
     private var fixes = 0
     private var offsets = 0
@@ -46,23 +42,12 @@ class RunSensors(private val context: Context, private val sport: Sport) : Locat
         } else {
             Recorder.log("No GPS")
         }
-        if (app.settings.speakSplits) {
-            voice = TextToSpeech(context) { status ->
-                if (status != TextToSpeech.SUCCESS) return@TextToSpeech Recorder.log("No voice: $status")
-                voice?.language = Locale.getDefault()
-                voice?.setAudioAttributes(
-                    AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build(),
-                )
-            }
-        }
     }
 
     fun close() {
         closed = true
         locations.removeUpdates(this)
         sensors.unregisterListener(this)
-        voice?.shutdown()
         Recorder.log("Places received: $fixes")
     }
 
@@ -88,7 +73,7 @@ class RunSensors(private val context: Context, private val sport: Sport) : Locat
             autoPause.reset()
             return
         }
-        if (app.settings.autoPause && location.hasSpeed() && live.workout.track.isNotEmpty()) {
+        if (app.settings.autoPause(sport) && location.hasSpeed() && live.workout.track.isNotEmpty()) {
             if (!live.autoPaused && live.pausedAt == null && autoPause.isPaused) autoPause.reset() // Resumed by hand.
             when (val change = autoPause.feed(now, location.speed)) {
                 null -> Unit
@@ -141,6 +126,7 @@ class RunSensors(private val context: Context, private val sport: Sport) : Locat
     }
 
     private fun speak() {
+        if (!app.settings.speakSplits(sport)) return
         val workout = Recorder.live.value?.workout ?: return
         val kilometres = workout.covered().last().toInt() / 1000
         if (kilometres < spoken + spokenStep) return
@@ -152,6 +138,6 @@ class RunSensors(private val context: Context, private val sport: Sport) : Locat
         } else {
             context.getString(R.string.spoken_split, kilometres, seconds / 60, seconds % 60)
         }
-        voice?.speak(text, TextToSpeech.QUEUE_ADD, null, "split")
+        voice.say(text)
     }
 }

@@ -11,7 +11,7 @@ import kotlin.math.roundToInt
 /** [BIKE] is the exercise bike and [CYCLING] a real one. [OTHER] only comes from imported files. */
 enum class Sport(val gps: Boolean = false, val phases: Boolean = false, val racket: Boolean = false) {
     BIKE(phases = true),
-    ROWING,
+    ROWING(phases = true),
     RUNNING(gps = true, phases = true),
     WALKING(gps = true),
     CYCLING(gps = true, phases = true),
@@ -57,16 +57,29 @@ data class Workout(
     val marks: List<Mark> = emptyList(),
     /** Who won each rally, see [score]. */
     val rallies: String = "",
+    /** How hard it was, from 1, easy, to 4, all out. As answered afterwards. */
+    val felt: Int? = null,
+    val sets: List<LiftSet> = emptyList(),
 ) {
     val id get() = start
     val seconds get() = ((end - start - pauses.sumOf { it.to - it.from }) / 1000).coerceAtLeast(0)
     val metres: Int? by lazy { rowing?.metres ?: Course(this).takeIf { it.known }?.total?.roundToInt() ?: givenMetres }
+
+    /** The highest heart rate that was held for half a minute, so a hiccup of the sensor does not count. */
+    val peak: Int? by lazy { heldFor(heartRate, 30_000) }
+    val lessons: List<Lesson> by lazy { findLessons() }
 
     /** Worked out from what a machine without a real meter gives, so not something to share unasked. */
     val distanceIsGuess get() = rowing != null || sport == Sport.BIKE && !imported
 }
 
 fun List<Reading>.average(): Int? = if (isEmpty()) null else (sumOf { it.value.toLong() } / size.toDouble()).roundToInt()
+
+/** The value that a [share] of the readings stays below. */
+fun List<Reading>.level(share: Double): Int? =
+    if (isEmpty()) null else map { it.value }.sorted()[(size * share).toInt().coerceAtMost(size - 1)]
+
+fun List<Reading>.median(): Int? = level(0.5)
 
 enum class Sex { MALE, FEMALE, UNSAID }
 
@@ -186,13 +199,23 @@ fun Workout.toJson(): String = JSONObject().apply {
     if (marks.isNotEmpty()) {
         put("marks", JSONArray().also { json -> marks.forEach { json.put(it.at - start).put(it.effort.name) } })
     }
+    marks.filter { it.guessed }.takeIf { it.isNotEmpty() }?.let { guessed ->
+        put("guessed", JSONArray().also { json -> guessed.forEach { json.put(it.at - start) } })
+    }
     if (rallies.isNotEmpty()) put("rallies", rallies)
+    felt?.let { put("felt", it) }
+    if (sets.isNotEmpty()) {
+        put("sets", JSONArray().also { json ->
+            sets.forEach { json.put(it.at - start).put(it.exercise).put(it.reps).put(it.kg) }
+        })
+    }
 }.toString()
 
 fun workoutFromJson(text: String): Workout {
     val json = JSONObject(text)
     val start = json.getLong("start")
     val pauses = json.optJSONArray("pauses") ?: JSONArray()
+    val guessed = json.optJSONArray("guessed")?.let { all -> (0 until all.length()).map { start + all.getLong(it) } }.orEmpty()
     return Workout(
         sport = Sport.valueOf(json.getString("sport")),
         start = start,
@@ -229,10 +252,17 @@ fun workoutFromJson(text: String): Workout {
         steps = if (json.has("steps")) json.getInt("steps") else null,
         marks = json.optJSONArray("marks")?.let { marks ->
             (0 until marks.length() - 1 step 2).map {
-                Mark(start + marks.getLong(it), Effort.valueOf(marks.getString(it + 1)))
+                val at = start + marks.getLong(it)
+                Mark(at, Effort.valueOf(marks.getString(it + 1)), at in guessed)
             }
         }.orEmpty(),
         rallies = json.optString("rallies"),
+        felt = if (json.has("felt")) json.getInt("felt").coerceIn(1, 4) else null,
+        sets = json.optJSONArray("sets")?.let { sets ->
+            (0 until sets.length() - 3 step 4).map {
+                LiftSet(start + sets.getLong(it), sets.getString(it + 1), sets.getInt(it + 2), sets.getDouble(it + 3))
+            }
+        }.orEmpty(),
     )
 }
 

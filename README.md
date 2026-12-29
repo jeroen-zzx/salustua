@@ -9,7 +9,14 @@ It records exercise bike, rowing, running, walking, cycling, tennis, padel and s
 - reads exercise bikes, heart rate straps and cadence sensors that follow the Bluetooth standard;
 - shows the meters you choose, in the size and order you choose, separately per sport and for a folded and an unfolded
   screen;
-- marks phases such as warming up, jogging and sprinting, with time, distance and heart rate for each;
+- marks phases, from warming up to cooling down, with time, distance and heart rate for each: by hand, as suggested by the
+  heart rate, or by an interval timer that vibrates and speaks;
+- learns per sport which heart rates are low, middle and high for you, from the phases you choose and how hard a workout
+  felt, or takes your own limits;
+- keeps sets, repetitions and weights of strength workouts, freely or along your own routines, and times the rest;
+- shows records and progress per sport;
+- gives advice on going all out today, from sleep, resting heart rate and recent training;
+- can be paused and stopped from its notification;
 - keeps the score in tennis and padel;
 - estimates power and distance for a rowing machine without a connection, from level, strokes and time;
 - follows a run, walk or ride by GPS, with pace, kilometre times that it can speak, climb by barometer and pausing by itself;
@@ -18,7 +25,8 @@ It records exercise bike, rowing, running, walking, cycling, tennis, padel and s
 - lets you set the shine, the colour and how strongly the light follows the phone;
 - can be locked with a fingerprint, face or the phone's own lock;
 - hands workouts to Health Connect, from where an app such as Health Sync can pass them on to Strava;
-- imports GPX, TCX and FIT files and Strava exports, exports TCX, and makes backups.
+- imports GPX, TCX and FIT files and Strava exports, exports TCX, and makes backups, also by itself in a folder
+  you choose.
 
 Needs Android 14 or later. Maps (OpenStreetMap) and weather (Open-Meteo) are off until you switch them on; without
 them the app does not use the internet.
@@ -30,6 +38,7 @@ warranty, and may change or stop at any time.
 
 - It is **not a medical device**. Heart rate comes from a cheap wrist sensor and can be wrong; never base health
   decisions on it.
+- The advice on training and the heart rate limits are rules of thumb. When you do not feel well, do not go by them.
 - Calories, power, oxygen, and the speed and distance of a rowing machine or exercise bike are estimates. GPS distance and climb have errors too.
 - Not affiliated with Gadgetbridge, Strava, Health Sync, Samsung, VirtuFit or any other brand named here.
 

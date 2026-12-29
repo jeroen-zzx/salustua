@@ -13,21 +13,29 @@ const val ZONES = 5
 /** The highest heart rate to reckon with: as entered, or else 220 minus age. Null without either. */
 fun Profile.highestHeartRate(year: Int): Int? = maxHeartRate ?: birthYear?.let { 220 - (year - it) }
 
-/** From 1, below 60% of the highest heart rate, to 5, above 90%. */
-fun zone(heartRate: Int, highest: Int): Int = when {
-    heartRate < 0.6 * highest -> 1
-    heartRate < 0.7 * highest -> 2
-    heartRate < 0.8 * highest -> 3
-    heartRate < 0.9 * highest -> 4
-    else -> 5
+/**
+ * What heart rates mean for one person in one sport: below [low] is easy, from [high] on is hard, and in between is
+ * the middle. [lessons] is how many workouts moved them away from where they started.
+ */
+data class Limits(val low: Int, val high: Int, val highest: Int, val lessons: Int = 0) {
+    /** Where zones 2 to 5 begin. The easy part and the middle are split in two. */
+    val edges = listOf(low - (0.12 * highest).roundToInt(), low, (low + high + 1) / 2, high)
+
+    fun zone(heartRate: Int) = 1 + edges.count { heartRate >= it }
+
+    fun effort(heartRate: Int) = when {
+        heartRate < low -> Effort.EASY
+        heartRate < high -> Effort.STEADY
+        else -> Effort.FAST
+    }
 }
 
 /** Seconds spent in each zone. A reading counts until the next one, but no longer than ten seconds. */
-fun Workout.zones(highest: Int): LongArray {
+fun Workout.zones(limits: Limits): LongArray {
     val millis = LongArray(ZONES)
     heartRate.forEachIndexed { index, reading ->
         val next = heartRate.getOrNull(index + 1)?.at ?: end
-        millis[zone(reading.value, highest) - 1] += (next - reading.at).coerceIn(0, 10_000)
+        millis[limits.zone(reading.value) - 1] += (next - reading.at).coerceIn(0, 10_000)
     }
     return LongArray(ZONES) { millis[it] / 1000 }
 }
@@ -36,24 +44,24 @@ fun Workout.zones(highest: Int): LongArray {
  * How much a workout asked, after Edwards: minutes times zone. What was not measured counts as zone 2, so a workout
  * without heart rate still weighs something.
  */
-fun Workout.load(highest: Int?): Int {
-    val zones = if (highest == null) LongArray(ZONES) else zones(highest)
+fun Workout.load(limits: Limits?): Int {
+    val zones = if (limits == null) LongArray(ZONES) else zones(limits)
     val rest = (seconds - zones.sum()).coerceAtLeast(0)
     return ((zones.withIndex().sumOf { (index, value) -> (index + 1) * value } + 2 * rest) / 60.0).roundToInt()
 }
 
-private fun Workout.day() = Instant.ofEpochMilli(start).atZone(ZoneId.systemDefault()).toLocalDate()
+fun Workout.day(): LocalDate = Instant.ofEpochMilli(start).atZone(ZoneId.systemDefault()).toLocalDate()
 
 data class Week(val monday: LocalDate, val workouts: Int, val minutes: Int, val load: Int)
 
 /** The last [count] weeks, from Monday, this one last. */
-fun weeks(workouts: List<Workout>, today: LocalDate, count: Int, highest: Int?): List<Week> {
+fun weeks(workouts: List<Workout>, today: LocalDate, count: Int, limits: Map<Sport, Limits>): List<Week> {
     val monday = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
     val perWeek = workouts.groupBy { it.day().with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)) }
     return (count - 1 downTo 0).map { back ->
         val week = monday.minusWeeks(back.toLong())
         val done = perWeek[week].orEmpty()
-        Week(week, done.size, (done.sumOf { it.seconds } / 60).toInt(), done.sumOf { it.load(highest) })
+        Week(week, done.size, (done.sumOf { it.seconds } / 60).toInt(), done.sumOf { it.load(limits[it.sport]) })
     }
 }
 
@@ -61,9 +69,9 @@ fun weeks(workouts: List<Workout>, today: LocalDate, count: Int, highest: Int?):
 data class Balance(val week: Int, val usual: Int)
 
 /** Null until there is something from before this week to compare with. */
-fun balance(workouts: List<Workout>, today: LocalDate, highest: Int?): Balance? {
+fun balance(workouts: List<Workout>, today: LocalDate, limits: Map<Sport, Limits>): Balance? {
     val loads = workouts.map { ChronoUnit.DAYS.between(it.day(), today) to it }
-        .filter { it.first in 0..34 }.map { it.first to it.second.load(highest) }
+        .filter { it.first in 0..34 }.map { it.first to it.second.load(limits[it.second.sport]) }
     val before = loads.filter { it.first >= 7 }
     if (before.isEmpty()) return null
     return Balance(loads.filter { it.first < 7 }.sumOf { it.second }, before.sumOf { it.second } / 4)

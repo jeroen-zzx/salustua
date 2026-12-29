@@ -37,6 +37,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         Lock.back()
         app.scope.launch { app.health.sync() }
+        app.scope.launch { app.backup.run() }
     }
 
     override fun onStop() {
@@ -65,8 +66,10 @@ private val Tabs = listOf(
 )
 
 private const val ENTER_ROWING = "rowing"
+private const val RECORDS = "records"
+private const val SETTINGS = 4
 
-/** A recording takes over the screen. Otherwise a tab, with [ENTER_ROWING] or the id of a workout on top of it. */
+/** A recording takes over the screen. Otherwise a tab, with [ENTER_ROWING], [RECORDS], a part of the settings or the id of a workout on top of it. */
 @Composable
 private fun Screens() {
     val app = LocalContext.current.app
@@ -80,6 +83,14 @@ private fun Screens() {
         if (id != null) tab = 1
     }
 
+    // From a record to its workout and back.
+    var recordsOf by rememberSaveable { mutableStateOf<Sport?>(null) }
+    var fromRecords by rememberSaveable { mutableStateOf(false) }
+    fun back() {
+        open = if (fromRecords) RECORDS else null
+        fromRecords = false
+    }
+
     val current = live
     if (current != null) {
         Shell(emptyList(), 0, {}) {
@@ -89,21 +100,26 @@ private fun Screens() {
     }
     // A workout that is running stays within reach, so stopping it never waits for a fingerprint.
     if (app.settings.lock && !Lock.open) return LockScreen()
-    BackHandler(enabled = open != null || tab != 0) { if (open != null) open = null else tab = 0 }
+    BackHandler(enabled = open != null || tab != 0) { if (open != null) back() else tab = 0 }
     Shell(Tabs, tab, {
         tab = it
         open = null
-    }) {
+        fromRecords = false
+    }, side = if (tab == SETTINGS) ({ SettingsMenu(open) { open = it } }) else null) {
         val workout = open?.let { id -> workouts.find { it.id.toString() == id } }
         key(tab, open) {
             when {
                 open == ENTER_ROWING -> EnterRowingScreen(::finished)
-                workout != null -> WorkoutScreen(workout) { open = null }
+                workout != null -> WorkoutScreen(workout, ::back)
                 tab == 0 -> TrainScreen { open = ENTER_ROWING }
-                tab == 1 -> HistoryScreen(workouts) { open = it.toString() }
+                tab == 1 && open == RECORDS -> RecordsScreen(workouts, recordsOf, { recordsOf = it }, {
+                    fromRecords = true
+                    open = it.toString()
+                }) { open = null }
+                tab == 1 -> HistoryScreen(workouts, { open = RECORDS }) { open = it.toString() }
                 tab == 2 -> HealthScreen(workouts)
                 tab == 3 -> ProfileScreen()
-                else -> SettingsScreen()
+                else -> SettingsScreen(open) { open = it }
             }
         }
     }

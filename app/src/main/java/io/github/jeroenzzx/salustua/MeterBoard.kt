@@ -90,12 +90,9 @@ private class Shown(val value: String, val unit: String = "", val note: String? 
 private fun List<Reading>.fresh(now: Long) = lastOrNull()?.takeIf { now - it.at < 10_000 }?.value
 
 @Composable
-private fun show(meter: Meter, live: Live, soFar: Workout, now: Long, profile: Profile): Shown {
+private fun show(meter: Meter, live: Live, soFar: Workout, now: Long, profile: Profile, limits: Limits?): Shown {
     val workout = live.workout
     val beats = workout.heartRate.fresh(now)
-    val highest = remember(profile, workout.start) {
-        profile.highestHeartRate(Instant.ofEpochMilli(workout.start).atZone(ZoneId.systemDefault()).year)
-    }
     val guess = stringResource(R.string.estimated).takeIf { workout.distanceIsGuess }
     fun number(value: Int?, unit: String = "", note: String? = null, line: List<Reading> = emptyList()) =
         Shown(value?.toString() ?: "–", unit, note, line)
@@ -119,8 +116,8 @@ private fun show(meter: Meter, live: Live, soFar: Workout, now: Long, profile: P
         Meter.AVERAGE_HEART -> number(workout.heartRate.average(), "bpm")
         Meter.MAX_HEART -> number(workout.heartRate.maxOfOrNull { it.value }, "bpm")
         Meter.ZONE -> number(
-            if (beats == null || highest == null) null else zone(beats, highest),
-            note = if (highest == null) stringResource(R.string.zone_needs_year) else null,
+            if (beats == null || limits == null) null else limits.zone(beats),
+            note = if (limits == null) stringResource(R.string.zone_needs_year) else beats?.let { stringResource(limits.effort(it).title) },
         )
         Meter.CADENCE -> number(
             workout.cadence.fresh(now), "rpm", workout.cadence.average()?.let { stringResource(R.string.average, it) },
@@ -151,7 +148,7 @@ private fun show(meter: Meter, live: Live, soFar: Workout, now: Long, profile: P
         Meter.PHASE -> {
             val mark = workout.marks.lastOrNull()
             Shown(
-                mark?.let { stringResource(it.effort.title(workout.sport)) } ?: "–",
+                mark?.let { stringResource(it.effort.title) } ?: "–",
                 note = mark?.let { durationText((soFar.movingUntil(soFar.end) - soFar.movingUntil(it.at)) / 1000) },
             )
         }
@@ -173,6 +170,7 @@ fun isWide() = with(LocalDensity.current) { LocalWindowInfo.current.containerSiz
 @Composable
 fun MeterBoard(live: Live, soFar: Workout, now: Long, tiles: List<Tile>, edit: Boolean, onChange: (List<Tile>) -> Unit) {
     val profile by LocalContext.current.app.settings.profile.collectAsStateWithLifecycle()
+    val limits by LocalContext.current.app.limits.collectAsStateWithLifecycle()
     val columns = if (isWide()) 4 else 2
     val haptic = LocalHapticFeedback.current
     var held by remember { mutableStateOf<Meter?>(null) }
@@ -242,7 +240,7 @@ fun MeterBoard(live: Live, soFar: Workout, now: Long, tiles: List<Tile>, edit: B
                                 },
                             ),
                     ) {
-                        TileFace(tile, show(tile.meter, live, soFar, now, profile), live, edit)
+                        TileFace(tile, show(tile.meter, live, soFar, now, profile, limits[live.workout.sport]), live, edit)
                         if (edit) {
                             Row(Modifier.align(Alignment.TopEnd), Arrangement.spacedBy(0.dp)) {
                                 SmallKey(stringResource(tile.size.label), stringResource(R.string.resize)) {
@@ -319,7 +317,7 @@ private fun Trace(readings: List<Reading>, start: Long, modifier: Modifier) = Ca
 }
 
 @Composable
-private fun SmallKey(text: String, about: String, onClick: () -> Unit) = Box(
+fun SmallKey(text: String, about: String, onClick: () -> Unit) = Box(
     Modifier.size(48.dp).tapped(about, onClick).padding(8.dp).slot(Fold.Radius),
     Alignment.Center,
 ) { Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
@@ -336,25 +334,6 @@ fun SpareMeters(sport: Sport, tiles: List<Tile>, onChange: (List<Tile>) -> Unit,
         }
         QuietButton(stringResource(R.string.usual_layout), onReset)
     }
-
-fun Effort.title(sport: Sport) = when (this) {
-    Effort.WARMUP -> R.string.effort_warmup
-    Effort.EASY -> if (sport == Sport.RUNNING) R.string.effort_jog else R.string.effort_easy
-    Effort.STEADY -> R.string.effort_steady
-    Effort.FAST -> R.string.effort_fast
-    Effort.SPRINT -> R.string.effort_sprint
-    Effort.RECOVERY -> if (sport == Sport.RUNNING) R.string.effort_walk else R.string.effort_recovery
-}
-
-@Composable
-fun PhaseKeys(live: Live) = Panel(stringResource(R.string.phase)) {
-    val now = live.workout.marks.lastOrNull()?.effort
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Effort.entries.forEach { effort ->
-            Chip(stringResource(effort.title(live.workout.sport)), effort == now) { Recorder.mark(effort) }
-        }
-    }
-}
 
 @Composable
 fun ScoreKeys(workout: Workout, golden: Boolean) = Panel(stringResource(R.string.score)) {
@@ -402,15 +381,16 @@ fun Bars(values: List<Int?>, goal: Int? = null) = Canvas(Modifier.fillMaxWidth()
 
 /** How long was spent in each heart rate zone. */
 @Composable
-fun ZoneRows(zones: LongArray, highest: Int) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+fun ZoneRows(zones: LongArray, limits: Limits) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
     val total = zones.sum().coerceAtLeast(1)
     zones.forEachIndexed { index, seconds ->
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-            val from = if (index == 0) 0 else (highest * (0.5 + index / 10.0)).roundToInt()
+            val from = if (index == 0) 0 else limits.edges[index - 1]
             Text("${index + 1}", style = MaterialTheme.typography.titleMedium)
             Text(if (index == 0) "" else "$from+", Modifier.size(44.dp, 20.dp), Fold.Quiet, style = MaterialTheme.typography.bodySmall)
             Gauge(seconds / total.toFloat(), Modifier.weight(1f))
             Text(durationText(seconds), style = MaterialTheme.typography.bodySmall)
         }
     }
+    Text(stringResource(R.string.zones_note), color = Fold.Quiet, style = MaterialTheme.typography.bodySmall)
 }

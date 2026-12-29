@@ -168,12 +168,8 @@
     <string name="arrange_note">Houd een meter vast om hem te verslepen. Met S, M en L wijzig je de grootte. Het buitenscherm en het uitgeklapte scherm onthouden per sport hun eigen indeling.</string>
     <string name="usual_layout">Terug naar de standaardindeling</string>
     <string name="effort_warmup">Warming-up</string>
-    <string name="effort_jog">Joggen</string>
     <string name="effort_easy">Rustig</string>
-    <string name="effort_steady">Duurtempo</string>
-    <string name="effort_fast">Stevig tempo</string>
     <string name="effort_sprint">Sprint</string>
-    <string name="effort_walk">Wandelen</string>
     <string name="effort_recovery">Herstel</string>
     <string name="no_phase">Zonder fase</string>
     <string name="added_up">Opgeteld</string>
@@ -214,7 +210,6 @@
     <string name="per_turn">Meters per omwenteling</string>
     <string name="per_turn_note">Je sensor meet alleen cadans, dus snelheid en afstand zijn schattingen. Laat dit leeg om de snelheid van de sensor te gebruiken, ongeveer 4,3 meter per omwenteling. Een hoger getal maakt elke rit langer.</string>
     <string name="outside">Buiten</string>
-    <string name="safety">Beveiliging</string>
     <string name="lock">App vergrendelen</string>
     <string name="lock_note">Vraagt om vingerafdruk, gezicht of de vergrendeling van je telefoon, ook na een minuut weg. Een lopende training blijft bereikbaar.</string>
     <string name="lock_unavailable">Stel eerst een schermvergrendeling in op je telefoon</string>
@@ -244,4 +239,128 @@
     <string name="look_power">Blijf bewegen bij energiebesparing</string>
     <string name="look_reset">Terug naar standaard</string>
     <string name="look_percent">%1$d%%</string>
+    <string name="effort_steady">Middel</string>
+    <string name="effort_fast">Intensief</string>
+    <string name="effort_cooldown">Cooling-down</string>
+    <string name="phases_note">Wat je zelf kiest, gebruikt de app om je hartslaggrenzen bij te stellen.</string>
+    <string name="change_phases">Fases wijzigen</string>
+    <string name="suggest_phases">Fases voorstellen uit hartslag</string>
+    <string name="suggest_phase">Hartslag %1$d: zet op %2$s</string>
+    <string name="round_of">Ronde %1$d van %2$d</string>
+    <string name="then">daarna %1$s</string>
+    <string name="timer">Intervaltimer</string>
+    <string name="timer_start">Start intervaltimer: %1$d × %2$s, rust %3$s</string>
+    <string name="timer_stop">Intervaltimer stoppen</string>
+    <string name="timer_done">Klaar, goed gedaan</string>
+    <string name="timer_says">%1$s, %2$s</string>
+    <string name="timer_note">Start hem tijdens een training bij Fase. Hij kiest dan zelf de fases en trilt bij elke wissel. Duurt nu %1$s.</string>
+    <string name="rounds">Rondes</string>
+    <string name="speak_timer">Ook met stem</string>
+    <string name="seconds_spoken">%1$d seconden</string>
+    <string name="sets">Sets</string>
+    <string name="rest">Rust</string>
+    <string name="rest_over">Rust voorbij</string>
+    <string name="rest_between">Rust tussen sets</string>
+    <string name="rest_reminder">Waarschuw na</string>
+    <string name="off">uit</string>
+    <string name="next_set">Nu: %1$s, set %2$d van %3$d</string>
+    <string name="routine_done">Je hebt het hele schema gehad.</string>
+    <string name="exercise">Oefening</string>
+    <string name="reps">Herhalingen</string>
+    <string name="kilos">Gewicht (kg)</string>
+    <string name="set_done">Set klaar</string>
+    <string name="name_exercise">Kies een oefening of typ de naam.</string>
+    <string name="undo_set">Laatste set weghalen</string>
+    <string name="set_text">%1$d × %2$s kg</string>
+    <string name="reps_text">%1$d×</string>
+    <string name="lifted">Samen getild</string>
+    <string name="less">%1$s omlaag</string>
+    <string name="more">%1$s omhoog</string>
+    <string name="routines">Schema\'s</string>
+    <string name="routines_note">Een schema zet tijdens de training de volgende oefening, herhalingen en gewicht klaar.</string>
+    <string name="new_routine">Nieuw schema</string>
+    <string name="routine_name">Naam van het schema</string>
+    <string name="add_exercise">Oefening toevoegen</string>
+    <string name="change">Wijzigen</string>
+    <string name="routine_wrong">Geef het schema een naam, en elke oefening een naam, sets en herhalingen.</string>
+    <string name="routine_taken">Er is al een schema met deze naam.</string>
+    <string name="felt">Hoe zwaar was het?</string>
+    <string name="felt_easy">Rustig</string>
+    <string name="felt_middle">Middel</string>
+    <string name="felt_hard">Zwaar</string>
+    <string name="felt_max">Voluit</string>
+    <string name="felt_note">Hiervan leert de app welke hartslag voor jou laag, middel en hoog is bij deze sport.</string>
+    <string name="advice">Advies voor vandaag</string>
+    <string name="go_full">Voluit trainen kan</string>
+    <string name="go_middle">Houd het bij rustig of middel</string>
+    <string name="go_easy">Liever rustig aan of een rustdag</string>
+    <string name="slept">Geslapen: %1$s, gewoonlijk %2$s.</string>
+    <string name="reason_short_night">Je hebt heel kort geslapen.</string>
+    <string name="reason_less">Je hebt minder geslapen dan goed voor je is.</string>
+    <string name="reason_short_nights">Je slaapt al drie nachten te weinig.</string>
+    <string name="reason_resting">Je hartslag in rust is hoger dan gewoonlijk.</string>
+    <string name="reason_hard">Je hebt gisteren of vandaag al zwaar getraind.</string>
+    <string name="reason_load">Je trainde deze week veel meer dan gewoonlijk.</string>
+    <string name="advice_note">Een vuistregel op basis van slaap, hartslag en training, geen medisch advies. Voel je je niet goed, sla dan over.</string>
+    <string name="records">Records en voortgang</string>
+    <string name="best">Records</string>
+    <string name="records_empty">Nog geen records bij deze sport.</string>
+    <string name="records_guess">Afstand, snelheid en vermogen zijn bij deze sport schattingen.</string>
+    <string name="progress">Voortgang</string>
+    <string name="minutes_twelve_weeks">Minuten per week, laatste twaalf weken</string>
+    <string name="kilos_twelve_weeks">Getilde kilo\'s per week</string>
+    <string name="further">Je komt per hartslag %1$d%% verder dan in de vier weken ervoor.</string>
+    <string name="less_far">Je komt per hartslag %1$d%% minder ver dan in de vier weken ervoor.</string>
+    <string name="as_far">Je komt per hartslag even ver als in de vier weken ervoor.</string>
+    <string name="fastest">Snelste %1$s</string>
+    <string name="half_marathon">halve marathon</string>
+    <string name="marathon">marathon</string>
+    <string name="whole_kilometres">%1$d km</string>
+    <string name="longest">Verste</string>
+    <string name="lasted">Langste</string>
+    <string name="best_speed">Hoogste gemiddelde snelheid</string>
+    <string name="best_watts">Hoogste vermogen</string>
+    <string name="one_time">%1$s, één keer</string>
+    <string name="zones_note">Voor jou bij deze sport: zone 1 en 2 zijn rustig, 3 en 4 middel en 5 is intensief.</string>
+    <string name="limits_need_year">Vul bij Profiel je geboortejaar of je maximale hartslag in. Dan weet de app wat hoog en laag is voor jou.</string>
+    <string name="limits_low">Rustig: onder %1$d</string>
+    <string name="limits_middle">Middel: %1$d tot en met %2$d</string>
+    <string name="limits_high">Intensief: vanaf %1$d (hoogste %2$d)</string>
+    <string name="limits_fixed">Staat vast.</string>
+    <string name="limits_usual">Nog een gemiddelde. Kies na een training hoe zwaar het was, dan wordt dit persoonlijk.</string>
+    <string name="limits_learn">Vanzelf bijstellen</string>
+    <string name="limits_learn_note">Leert van de fases die je zelf kiest, van hoe zwaar een training was en van lange, gelijkmatige trainingen buiten.</string>
+    <string name="limits_own">Zelf instellen</string>
+    <string name="limits_own_note">Dit is het nieuwe beginpunt. Trainingen van hierna kunnen het nog verschuiven.</string>
+    <string name="limits_from_middle">Middel begint bij</string>
+    <string name="limits_from_high">Intensief begint bij</string>
+    <string name="limits_reset">Terug naar berekend</string>
+    <string name="per_sport">Per sport</string>
+    <string name="whole_app">Hele app</string>
+    <string name="privacy_title">Privacy en beveiliging</string>
+    <string name="auto_backup">Automatische back-up</string>
+    <string name="auto_backup_note">Maakt na elke training, en op andere dagen als je de app opent, een back-up in een map die je kiest. De laatste %1$d blijven staan. Kies een map die naar je eigen cloud gaat, dan ben je ook gedekt als je telefoon kwijtraakt.</string>
+    <string name="auto_backup_last">Laatste back-up: %1$s</string>
+    <string name="auto_backup_failed">De laatste back-up is mislukt. Kies de map opnieuw.</string>
+    <string name="auto_backup_off">Uitzetten</string>
+    <string name="choose_folder">Map kiezen</string>
+    <string name="other_folder">Andere map kiezen</string>
+    <plurals name="minutes_spoken">
+        <item quantity="one">%1$d minuut</item>
+        <item quantity="other">%1$d minuten</item>
+    </plurals>
+    <plurals name="limits_learned">
+        <item quantity="one">Geleerd van %1$d training.</item>
+        <item quantity="other">Geleerd van %1$d trainingen.</item>
+    </plurals>
+    <string-array name="exercises">
+        <item>Squat</item>
+        <item>Bankdrukken</item>
+        <item>Deadlift</item>
+        <item>Roeien met stang</item>
+        <item>Schouderdrukken</item>
+        <item>Optrekken</item>
+        <item>Opdrukken</item>
+        <item>Lunges</item>
+    </string-array>
 </resources>

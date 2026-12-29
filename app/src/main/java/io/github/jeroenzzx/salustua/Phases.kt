@@ -2,10 +2,20 @@ package io.github.jeroenzzx.salustua
 
 import kotlin.math.roundToInt
 
-/** How hard it goes, as marked by hand during a workout. */
-enum class Effort { WARMUP, EASY, STEADY, FAST, SPRINT, RECOVERY }
+/**
+ * How hard it goes: [EASY] with a low heart rate, [STEADY] in the middle and [FAST] with a high one. [SPRINT] and
+ * [RECOVERY] only come from older workouts.
+ */
+enum class Effort {
+    WARMUP, EASY, STEADY, FAST, SPRINT, RECOVERY, COOLDOWN;
 
-data class Mark(val at: Long, val effort: Effort)
+    companion object {
+        val KEYS = listOf(WARMUP, EASY, STEADY, FAST, COOLDOWN)
+    }
+}
+
+/** [guessed] when it was not chosen by hand but came from the heart rate or the interval timer. */
+data class Mark(val at: Long, val effort: Effort, val guessed: Boolean = false)
 
 /** A stretch between two marks. [effort] is null for what came before the first one. */
 data class Part(
@@ -15,6 +25,7 @@ data class Part(
     val seconds: Long,
     val metres: Int?,
     val heartRate: Int?,
+    val guessed: Boolean = false,
 )
 
 /** Metres covered over time, from the route or else from the speed of an exercise bike. */
@@ -58,26 +69,68 @@ fun Workout.parts(): List<Part> {
     val course = Course(this)
     val edges = buildList {
         if (marks.first().at > start) add(start to null)
-        marks.forEach { add(it.at to it.effort) }
+        marks.forEach { add(it.at to it) }
     }
-    return edges.mapIndexedNotNull { index, (from, effort) ->
+    return edges.mapIndexedNotNull { index, (from, mark) ->
         val to = edges.getOrNull(index + 1)?.first ?: end
         val seconds = (movingUntil(to) - movingUntil(from)) / 1000
         if (seconds < 1) return@mapIndexedNotNull null
         Part(
-            effort, from, to, seconds,
+            mark?.effort, from, to, seconds,
             if (course.known) (course.until(to) - course.until(from)).toInt() else null,
-            heartRate.filter { it.at in from until to }.average(),
+            heartRate.filter { it.at in from until to }.average(), mark?.guessed == true,
         )
     }
 }
 
-/** A mark, unless this is what it was already. Tapping twice within three seconds counts as a correction. */
-fun Workout.marked(at: Long, effort: Effort): Workout {
+/**
+ * A mark, unless this is what it was already. Tapping twice within three seconds counts as a correction. Choosing by hand
+ * what was [guessed] before confirms it.
+ */
+fun Workout.marked(at: Long, effort: Effort, guessed: Boolean = false): Workout {
     val last = marks.lastOrNull()
-    if (last?.effort == effort) return this
+    if (last?.effort == effort) {
+        return if (last.guessed && !guessed) copy(marks = marks.dropLast(1) + last.copy(guessed = false)) else this
+    }
     val kept = if (last != null && at - last.at < 3_000) marks.dropLast(1) else marks
-    return copy(marks = if (kept.lastOrNull()?.effort == effort) kept else kept + Mark(at, effort))
+    return copy(marks = if (kept.lastOrNull()?.effort == effort) kept else kept + Mark(at, effort, guessed))
+}
+
+/** The same workout with [effort] for the part that starts at [from]. */
+fun Workout.withEffort(from: Long, effort: Effort): Workout =
+    copy(marks = (marks.filter { it.at != from } + Mark(from, effort)).sortedBy { it.at })
+
+/** What the heart rate of the last forty seconds suggests, or null when that is what it is already or not clear. */
+fun Workout.suggestion(now: Long, limits: Limits): Effort? {
+    val recent = heartRate.takeLast(120).filter { it.at > now - 40_000 }
+    if (recent.size < 5 || recent.last().at - recent.first().at < 25_000) return null
+    val (effort, count) = recent.groupingBy { limits.effort(it.value) }.eachCount().maxBy { it.value }
+    if (count < 0.8 * recent.size) return null
+    return when (marks.lastOrNull()?.effort) {
+        effort, Effort.COOLDOWN -> null
+        // Both are easy.
+        Effort.WARMUP, Effort.RECOVERY -> effort.takeIf { it != Effort.EASY }
+        Effort.SPRINT -> effort.takeIf { it != Effort.FAST }
+        else -> effort
+    }
+}
+
+/** Phases as the heart rate tells them afterwards, none shorter than a minute. */
+fun Workout.suggestedMarks(limits: Limits): List<Mark> {
+    val blocks = heartRate.groupBy { (it.at - start) / 30_000 }.toSortedMap()
+        .map { (block, readings) -> start + block * 30_000 to limits.effort(readings.median()!!) }
+    if (blocks.size < 4) return emptyList()
+    val runs = mutableListOf<Mark>()
+    blocks.forEachIndexed { index, (at, effort) ->
+        val lasts = blocks.getOrNull(index + 1)?.second == effort
+        if (runs.isEmpty()) runs += Mark(start, effort, true)
+        else if (runs.last().effort != effort && lasts) runs += Mark(at, effort, true)
+    }
+    if (runs.size > 1 && runs.first().effort == Effort.EASY && runs[1].at - start <= 20 * 60_000) {
+        runs[0] = runs[0].copy(effort = Effort.WARMUP)
+    }
+    if (runs.size > 1 && runs.last().effort == Effort.EASY) runs[runs.lastIndex] = runs.last().copy(effort = Effort.COOLDOWN)
+    return runs
 }
 
 /** Turns of the pedals, added up from the cadence. */

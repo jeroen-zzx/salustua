@@ -20,7 +20,7 @@ import javax.xml.parsers.SAXParserFactory
 import kotlin.math.roundToInt
 
 /** What was found in a file. [unreadable] counts files that look like workouts but could not be read. */
-class Imported(val workouts: List<Workout>, val profile: Profile?, val unreadable: Int)
+class Imported(val workouts: List<Workout>, val profile: Profile?, val unreadable: Int, val settings: String? = null)
 
 /** Far more than any workout takes. A small file can unpack to gigabytes, by accident or on purpose. */
 private const val MAX_FILE = 64 * 1024 * 1024
@@ -55,6 +55,7 @@ fun readImport(name: String, stream: InputStream): Imported {
     val files = mutableMapOf<String, List<Workout>>()
     var names = emptyMap<String, String>()
     var profile: Profile? = null
+    var settings: String? = null
     var unreadable = 0
 
     fun read(file: String, input: InputStream) {
@@ -84,6 +85,7 @@ fun readImport(name: String, stream: InputStream): Imported {
                 when {
                     entry.name == "activities.csv" -> names = stravaNames(bytes().decodeToString())
                     entry.name == "profile.json" -> profile = profileFromJson(bytes().decodeToString())
+                    entry.name == "settings.json" -> settings = bytes().decodeToString()
                     entry.name.startsWith("workouts/") && entry.name.endsWith(".json") -> try {
                         workouts += workoutFromJson(bytes().decodeToString())
                     } catch (_: Exception) {
@@ -99,7 +101,7 @@ fun readImport(name: String, stream: InputStream): Imported {
         val sport = names[file]?.let(::sportNamed)
         workouts += found.map { if (sport == null) it else it.copy(sport = sport) }
     }
-    return Imported(workouts, profile, unreadable)
+    return Imported(workouts, profile, unreadable, settings)
 }
 
 /** File name to sport, from the list in a Strava export. The headings differ per language, the order does not. */
@@ -375,13 +377,16 @@ fun profileFromJson(text: String): Profile {
 }
 
 /** Everything worth keeping in one file, which [readImport] takes back. */
-fun writeBackup(output: OutputStream, workouts: List<Workout>, profile: Profile) = ZipOutputStream(output).use { zip ->
+fun writeBackup(
+    output: OutputStream, workouts: List<Workout>, profile: Profile, settings: String? = null,
+) = ZipOutputStream(output).use { zip ->
     fun put(name: String, text: String) {
         zip.putNextEntry(ZipEntry(name))
         zip.write(text.toByteArray())
         zip.closeEntry()
     }
     put("profile.json", profile.toJson())
+    settings?.let { put("settings.json", it) }
     workouts.forEach { put("workouts/${it.id}.json", it.toJson()) }
 }
 

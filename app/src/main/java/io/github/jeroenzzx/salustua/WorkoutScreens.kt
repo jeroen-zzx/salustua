@@ -134,7 +134,8 @@ fun RecordingScreen(live: Live) = Page(
             tiles = settings.meters(workout.sport, wide)
         }
     }
-    if (workout.sport.phases) PhaseKeys(live)
+    if (workout.sport.phases) PhaseKeys(live, now)
+    if (workout.sport == Sport.STRENGTH) LiftKeys(workout, now)
     if (workout.sport.racket) ScoreKeys(workout, workout.sport == Sport.PADEL && settings.goldenPoint)
     Panel {
         Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
@@ -168,6 +169,7 @@ fun RecordingScreen(live: Live) = Page(
 private fun Context.keep(workout: Workout) {
     app.workouts.save(workout)
     app.scope.launch { app.health.sync() }
+    app.scope.launch { app.backup.run(always = true) }
 }
 
 /** After stopping. [onDone] gets the id of the saved workout, or null when it was thrown away. */
@@ -175,10 +177,12 @@ private fun Context.keep(workout: Workout) {
 fun FinishScreen(workout: Workout, onDone: (Long?) -> Unit) = Page(stringResource(R.string.done)) {
     val context = LocalContext.current
     var discard by remember { mutableStateOf(false) }
+    var felt by rememberSaveable { mutableStateOf<Int?>(null) }
     Panel { Text("${stringResource(workout.sport.title)} · ${durationText(workout.seconds)}") }
+    FeltPanel(felt) { felt = it }
 
     fun save(entry: Pair<Int, Int>?) {
-        context.keep(workout.calculated(context.app.settings.profile.value, entry))
+        context.keep(workout.copy(felt = felt).calculated(context.app.settings.profile.value, entry))
         Recorder.clear(context)
         onDone(workout.id)
     }
@@ -308,8 +312,14 @@ fun WorkoutScreen(workout: Workout, onBack: () -> Unit) = Page(stringResource(wo
             }
         }
     }
-    val parts = remember(workout) { workout.parts() }
-    if (parts.isNotEmpty()) PartsPanel(parts, workout.sport)
+    if (workout.sets.isNotEmpty()) Panel(stringResource(R.string.sets)) {
+        SetRows(workout.sets)
+        if (workout.lifted() > 0) Fact(R.string.lifted, kilosText(workout.lifted()) + " kg")
+    }
+    val limits by app.limits.collectAsStateWithLifecycle()
+    val mine = limits[workout.sport]
+    PartsPanel(workout, mine) { app.workouts.save(it) }
+    FeltPanel(workout.felt) { app.workouts.save(workout.copy(felt = it)) }
     if (splits.size > 1 || splits.any { it.metres == 1000 }) {
         Panel(stringResource(R.string.splits)) {
             splits.forEachIndexed { index, split ->
@@ -330,9 +340,8 @@ fun WorkoutScreen(workout: Workout, onBack: () -> Unit) = Page(stringResource(wo
         }
     }
     Chart(R.string.heart_rate, workout.heartRate, workout)
-    val highest = profile.highestHeartRate(Instant.ofEpochMilli(workout.start).atZone(ZoneId.systemDefault()).year)
-    if (highest != null && workout.heartRate.isNotEmpty()) {
-        Panel(stringResource(R.string.zones)) { ZoneRows(remember(workout, highest) { workout.zones(highest) }, highest) }
+    if (mine != null && workout.heartRate.isNotEmpty()) {
+        Panel(stringResource(R.string.zones)) { ZoneRows(remember(workout, mine) { workout.zones(mine) }, mine) }
     }
     Chart(R.string.speed_kmh, remember(workout) { workout.speed.map { it.copy(value = (it.value / 10.0).roundToInt()) } }, workout)
     Chart(R.string.power_watts, workout.power, workout)
@@ -398,9 +407,27 @@ private fun rateText(sport: Sport, metres: Int, seconds: Long) =
     if (sport == Sport.BIKE || sport == Sport.CYCLING) stringResource(R.string.kmh, metres * 3.6 / seconds.coerceAtLeast(1))
     else stringResource(R.string.per_km, paceText(seconds * 1000 / metres.coerceAtLeast(1)))
 
-/** Every phase in order, and then per kind added up. */
+/** Every phase in order, and then per kind added up. Without phases the heart rate can suggest them. */
 @Composable
-private fun PartsPanel(parts: List<Part>, sport: Sport) = Panel(stringResource(R.string.phases)) {
+private fun PartsPanel(workout: Workout, limits: Limits?, onChange: (Workout) -> Unit) {
+    val parts = remember(workout) { workout.parts() }
+    if (parts.isEmpty()) {
+        val found = remember(workout, limits) { limits?.let(workout::suggestedMarks).orEmpty() }
+        if (found.isNotEmpty()) Panel(stringResource(R.string.phases)) {
+            SecondaryButton(stringResource(R.string.suggest_phases), { onChange(workout.copy(marks = found)) })
+        }
+        return
+    }
+    var edit by rememberSaveable { mutableStateOf(false) }
+    Panel(stringResource(R.string.phases)) {
+        PartLines(parts, workout.sport, edit) { part, effort -> onChange(workout.withEffort(part.from, effort)) }
+        if (edit) Text(stringResource(R.string.phases_note), color = Fold.Quiet, style = MaterialTheme.typography.bodySmall)
+        QuietButton(stringResource(if (edit) R.string.done_editing else R.string.change_phases), { edit = !edit })
+    }
+}
+
+@Composable
+private fun PartLines(parts: List<Part>, sport: Sport, edit: Boolean, onChange: (Part, Effort) -> Unit) {
     @Composable
     fun line(title: String, seconds: Long, metres: Int?, beats: Int?) = Column(Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
@@ -417,16 +444,17 @@ private fun PartsPanel(parts: List<Part>, sport: Sport) = Panel(stringResource(R
     parts.forEachIndexed { index, part ->
         if (index > 0) Hairline()
         line(
-            part.effort?.let { stringResource(it.title(sport)) } ?: stringResource(R.string.no_phase),
+            part.effort?.let { stringResource(it.title) } ?: stringResource(R.string.no_phase),
             part.seconds, part.metres, part.heartRate,
         )
+        if (edit) Loose { Effort.KEYS.forEach { Chip(stringResource(it.title), it == part.effort) { onChange(part, it) } } }
     }
     val kinds = parts.filter { it.effort != null }.groupBy { it.effort }
     if (kinds.values.any { it.size > 1 }) {
         Text(stringResource(R.string.added_up), style = MaterialTheme.typography.titleMedium)
         kinds.toSortedMap(compareBy { it }).forEach { (effort, same) ->
             val metres = same.mapNotNull { it.metres }.takeIf { it.isNotEmpty() }?.sum()
-            line("${same.size} × ${stringResource(effort!!.title(sport))}", same.sumOf { it.seconds }, metres, null)
+            line("${same.size} × ${stringResource(effort!!.title)}", same.sumOf { it.seconds }, metres, null)
         }
     }
 }

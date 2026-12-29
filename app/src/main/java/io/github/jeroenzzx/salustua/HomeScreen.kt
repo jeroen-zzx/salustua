@@ -27,6 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -40,6 +41,8 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import java.time.LocalDate
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
 private val NEEDED = arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
@@ -59,11 +62,27 @@ fun TrainScreen(onEnterRowing: () -> Unit) = Page(stringResource(R.string.train)
     }
     val workouts by app.workouts.all.collectAsStateWithLifecycle()
     var blocked by remember { mutableStateOf(false) }
+    var round by remember { mutableIntStateOf(0) }
     LaunchedEffect(workouts) { blocked = app.health.blocked() }
     LifecycleResumeEffect(Unit) {
         allowed = context.bluetoothAllowed()
+        round++
         onPauseOrDispose {}
     }
+
+    // Nothing here when there is no sleep to go by. The page about health tells how to get that.
+    val limits by app.limits.collectAsStateWithLifecycle()
+    var days by remember { mutableStateOf(emptyList<Day>()) }
+    LaunchedEffect(round) {
+        days = try {
+            app.health.days()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+    if (days.isNotEmpty()) remember(days, workouts, limits) { advice(days, workouts, limits, LocalDate.now()) }?.let { AdvicePanel(it, brief = true) }
 
     if (blocked) {
         Panel(stringResource(R.string.health_title)) {
@@ -86,9 +105,9 @@ fun TrainScreen(onEnterRowing: () -> Unit) = Page(stringResource(R.string.train)
     SecondaryButton(stringResource(R.string.enter_rowing), onEnterRowing)
 }
 
-private val RECORDED = Sport.entries - Sport.OTHER
+val RECORDED = Sport.entries - Sport.OTHER
 
-private val Sport.icon
+val Sport.icon
     get() = when (this) {
         Sport.BIKE -> Icons.Bike
         Sport.ROWING -> Icons.Waves
@@ -197,7 +216,7 @@ private fun StartWorkout() {
 
 /** Lazy, since an import can bring in hundreds. */
 @Composable
-fun HistoryScreen(workouts: List<Workout>, onOpen: (Long) -> Unit) = Column(Modifier.fillMaxSize()) {
+fun HistoryScreen(workouts: List<Workout>, onRecords: () -> Unit, onOpen: (Long) -> Unit) = Column(Modifier.fillMaxSize()) {
     val wide = isWide()
     if (!wide) Strip(stringResource(R.string.history))
     LazyColumn(
@@ -211,6 +230,7 @@ fun HistoryScreen(workouts: List<Workout>, onOpen: (Long) -> Unit) = Column(Modi
             item { Text(stringResource(R.string.history), width, style = MaterialTheme.typography.headlineMedium) }
         }
         if (workouts.isEmpty()) item { Box(width) { Panel { Text(stringResource(R.string.history_empty), color = Fold.Quiet) } } }
+        else item { Box(width) { SecondaryButton(stringResource(R.string.records), onRecords) } }
         items(workouts, key = { it.id }) { workout -> WorkoutRow(workout, width) { onOpen(workout.id) } }
     }
 }

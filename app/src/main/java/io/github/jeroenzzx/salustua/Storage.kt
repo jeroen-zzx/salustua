@@ -1,5 +1,11 @@
 package io.github.jeroenzzx.salustua
 
+import android.net.Uri
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.stateIn
+import org.json.JSONObject
 import android.app.Application
 import android.content.Context
 import android.util.AtomicFile
@@ -17,6 +23,16 @@ class SalustuaApp : Application() {
     val settings by lazy { Settings(this) }
     val workouts by lazy { WorkoutStore(File(filesDir, "workouts")) }
     val health by lazy { HealthStore(this, workouts, settings) }
+    val backup by lazy { AutoBackup(this) }
+
+    /** What heart rates mean per sport, worked out again whenever a workout or setting changes. Empty without an age. */
+    val limits: StateFlow<Map<Sport, Limits>> by lazy {
+        combine(workouts.all, settings.profile, settings.hearts) { all, profile, hearts ->
+            val now = System.currentTimeMillis()
+            val highest = highest(profile, all, now) ?: return@combine emptyMap()
+            Sport.entries.associateWith { limits(it, all, highest, hearts.getValue(it), now) }
+        }.flowOn(Dispatchers.Default).stateIn(scope, SharingStarted.Eagerly, emptyMap())
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -71,10 +87,76 @@ class WorkoutStore(private val folder: File) {
     }
 }
 
-class Settings(context: Context) {
-    private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+class Settings(private val app: Context) {
+    private val prefs = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
     private val profileState = MutableStateFlow(load())
     val profile: StateFlow<Profile> = profileState
+    private val heartState = MutableStateFlow(loadHearts())
+    val hearts: StateFlow<Map<Sport, Heart>> = heartState
+
+    private fun loadHearts() = Sport.entries.associateWith { Heart.from(text("heart-${it.name}")) }
+
+    fun save(sport: Sport, heart: Heart) {
+        prefs.edit { putString("heart-${sport.name}", heart.asText()) }
+        heartState.value = loadHearts()
+    }
+
+    private fun text(name: String): String? = prefs.getString(name, null)
+
+    fun plan(sport: Sport) = Plan.from(text("plan-${sport.name}"))
+
+    fun save(sport: Sport, plan: Plan) = prefs.edit { putString("plan-${sport.name}", plan.asText()) }
+
+    var routines: List<Routine>
+        get() = routinesFrom(text("routines"))
+        set(value) = prefs.edit { putString("routines", value.asText()) }
+
+    var lastRoutine: String?
+        get() = text("lastRoutine")
+        set(value) = prefs.edit { putString("lastRoutine", value) }
+
+    /** Seconds between two sets, or 0 for no reminder. */
+    var restSeconds: Int
+        get() = prefs.getInt("restSeconds", 90)
+        set(value) = prefs.edit { putInt("restSeconds", value) }
+
+    /** Where backups go by themselves, or null when they don't. */
+    var backupFolder: Uri?
+        get() = text("backupFolder")?.let(Uri::parse)
+        set(value) = prefs.edit { putString("backupFolder", value?.toString()) }
+
+    /** The day of the last backup, or [AutoBackup.FAILED]. */
+    var backupResult: String?
+        get() = text("backupResult")
+        set(value) = prefs.edit { putString("backupResult", value) }
+
+    /**
+     * The settings that make sense on another phone too. Not the sensors, the lock, or what sends something out: those
+     * are for whoever holds that phone to decide.
+     */
+    fun export(): String = JSONObject().also { json ->
+        prefs.all.forEach { (name, value) -> if (MOVES.matches(name) && value != null) json.put(name, value) }
+        looks.getString("look", null)?.let { json.put("look", it) }
+    }.toString()
+
+    /** Takes over what was not set here yet. */
+    fun import(text: String) {
+        val json = JSONObject(text)
+        prefs.edit {
+            json.keys().asSequence().filter { MOVES.matches(it) && !prefs.contains(it) }.forEach { name ->
+                val number = name in setOf("goalMinutes", "goalWorkouts", "restSeconds")
+                when (val value = json.get(name)) {
+                    is Int -> if (number) putInt(name, value.coerceIn(0, 10_000))
+                    is Boolean -> if (FLAGS.matches(name)) putBoolean(name, value)
+                    is String -> if (!number && !FLAGS.matches(name)) putString(name, value)
+                }
+            }
+        }
+        if (!looks.contains("look")) json.optString("look").takeIf { it.isNotEmpty() }?.let { looks.edit { putString("look", it) } }
+        heartState.value = loadHearts()
+    }
+
+    private val looks get() = app.getSharedPreferences("look", Context.MODE_PRIVATE)
 
     /** Workouts that end after this moment go to Health Connect by themselves; null when that is off. */
     var autoHealthSince: Long?
@@ -87,13 +169,23 @@ class Settings(context: Context) {
 
     private fun flag(name: String, default: Boolean) = prefs.getBoolean(name, default)
 
-    var autoPause: Boolean
-        get() = flag("autoPause", true)
-        set(value) = prefs.edit { putBoolean("autoPause", value) }
+    /** Without a choice for this sport, the one from when there was a single one for all of them. */
+    private fun flag(name: String, sport: Sport) = flag("$name-${sport.name}", flag(name, true))
 
-    var speakSplits: Boolean
-        get() = flag("speakSplits", true)
-        set(value) = prefs.edit { putBoolean("speakSplits", value) }
+    private fun set(name: String, sport: Sport, on: Boolean) = prefs.edit { putBoolean("$name-${sport.name}", on) }
+
+    fun autoPause(sport: Sport) = flag("autoPause", sport)
+
+    fun autoPause(sport: Sport, on: Boolean) = set("autoPause", sport, on)
+
+    fun speakSplits(sport: Sport) = flag("speakSplits", sport)
+
+    fun speakSplits(sport: Sport, on: Boolean) = set("speakSplits", sport, on)
+
+    /** Say what comes next with the interval timer, or that the rest between sets is over. */
+    fun speakTimer(sport: Sport) = flag("speakTimer", sport)
+
+    fun speakTimer(sport: Sport, on: Boolean) = set("speakTimer", sport, on)
 
     /** Map and weather. Off until asked for, since it tells others roughly where a run was. */
     var online: Boolean
@@ -154,6 +246,11 @@ class Settings(context: Context) {
 
     private fun android.content.SharedPreferences.Editor.clearProfile() {
         (listOf("weightKg", "heightCm", "birthYear", "metresPerTurn", "maxHeartRate") + (1..Profile.LEVELS).map { "force$it" }).forEach(::remove)
+    }
+
+    private companion object {
+        val FLAGS = Regex("(shareRowingDistance|goldenPoint|(autoPause|speakSplits|speakTimer)(-[A-Z]+)?)")
+        val MOVES = Regex("(${FLAGS.pattern}|goalMinutes|goalWorkouts|restSeconds|lastSport|routines|lastRoutine|(heart|plan)-[A-Z]+|meters-[A-Z]+-(true|false))")
     }
 
     private fun number(name: String) = prefs.getString(name, null)?.toDoubleOrNull()

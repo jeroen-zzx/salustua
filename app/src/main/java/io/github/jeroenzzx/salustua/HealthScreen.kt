@@ -27,10 +27,9 @@ import kotlin.math.roundToInt
 fun HealthScreen(workouts: List<Workout>) = Page(stringResource(R.string.health)) {
     val app = LocalContext.current.app
     val settings = app.settings
-    val profile by settings.profile.collectAsStateWithLifecycle()
+    val limits by app.limits.collectAsStateWithLifecycle()
     val today = LocalDate.now()
-    val highest = profile.highestHeartRate(today.year)
-    val weeks = remember(workouts, today, highest) { weeks(workouts, today, 8, highest) }
+    val weeks = remember(workouts, today, limits) { weeks(workouts, today, 8, limits) }
     var goalMinutes by remember { mutableIntStateOf(settings.goalMinutes) }
     var goalWorkouts by remember { mutableIntStateOf(settings.goalWorkouts) }
     var edit by remember { mutableStateOf(false) }
@@ -56,7 +55,7 @@ fun HealthScreen(workouts: List<Workout>) = Page(stringResource(R.string.health)
         Bars(weeks.map { it.minutes }, goalMinutes)
     }
     Panel(stringResource(R.string.load)) {
-        val balance = remember(workouts, today, highest) { balance(workouts, today, highest) }
+        val balance = remember(workouts, today, limits) { balance(workouts, today, limits) }
         if (balance == null) {
             Text(stringResource(R.string.load_empty), color = Fold.Quiet)
         } else {
@@ -74,7 +73,7 @@ fun HealthScreen(workouts: List<Workout>) = Page(stringResource(R.string.health)
         }
         Text(stringResource(R.string.load_note), color = Fold.Quiet, style = MaterialTheme.typography.bodySmall)
     }
-    Daily()
+    Daily(workouts, limits)
 }
 
 @Composable
@@ -95,7 +94,7 @@ private fun Figure(title: String, value: String) =
 
 /** What other apps, such as Samsung Health and Gadgetbridge, put into Health Connect. */
 @Composable
-private fun Daily() {
+private fun Daily(workouts: List<Workout>, limits: Map<Sport, Limits>) {
     val health = LocalContext.current.app.health
     var days by remember { mutableStateOf<List<Day>?>(null) }
     var trouble by remember { mutableStateOf<String?>(null) }
@@ -124,6 +123,8 @@ private fun Daily() {
     if (complete && days != null && found.all { it == Day(it.date) }) {
         Panel(stringResource(R.string.daily)) { Text(stringResource(R.string.daily_empty), color = Fold.Quiet) }
     }
+    val today = LocalDate.now()
+    if (days != null) remember(days, workouts, limits, today) { advice(found, workouts, limits, today) }?.let { AdvicePanel(it) }
     trouble?.let { Text(stringResource(R.string.health_failed, it), color = MaterialTheme.colorScheme.error) }
     DailyPanel(R.string.steps, found.map { it.steps }) { "%,d".format(it) }
     DailyPanel(R.string.sleep, found.map { it.sleepMinutes }) { "%d:%02d".format(it / 60, it % 60) }

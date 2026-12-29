@@ -227,12 +227,21 @@ class HealthStore(private val context: Context, private val workouts: WorkoutSto
         val granted = granted()
         val metrics = setOfNotNull(
             StepsRecord.COUNT_TOTAL.takeIf { READ_STEPS in granted },
-            SleepSessionRecord.SLEEP_DURATION_TOTAL.takeIf { READ_SLEEP in granted },
             RestingHeartRateRecord.BPM_AVG.takeIf { READ_RESTING in granted },
         )
         val totals = if (metrics.isEmpty()) emptyMap() else {
             client.aggregateGroupByPeriod(AggregateGroupByPeriodRequest(metrics, range, Period.ofDays(1)))
                 .associate { it.startTime.toLocalDate() to it.result }
+        }
+        // Asked per day, Health Connect cuts a night in two at midnight.
+        val sleep = if (READ_SLEEP !in granted) emptyMap() else {
+            sleepPerDay(client.readRecords(ReadRecordsRequest(SleepSessionRecord::class, range)).records.map { night ->
+                val awake = night.stages.filter { it.stage in AWAKE }.sumOf { Duration.between(it.startTime, it.endTime).toMinutes() }
+                Slept(
+                    night.metadata.dataOrigin.packageName, night.endTime.atZone(zone).toLocalDate(),
+                    (Duration.between(night.startTime, night.endTime).toMinutes() - awake).toInt(),
+                )
+            })
         }
         val oxygen = if (READ_OXYGEN !in granted) emptyMap() else {
             client.readRecords(ReadRecordsRequest(OxygenSaturationRecord::class, range)).records
@@ -243,7 +252,7 @@ class HealthStore(private val context: Context, private val workouts: WorkoutSto
             Day(
                 date,
                 steps = total?.get(StepsRecord.COUNT_TOTAL)?.toInt(),
-                sleepMinutes = total?.get(SleepSessionRecord.SLEEP_DURATION_TOTAL)?.toMinutes()?.toInt(),
+                sleepMinutes = sleep[date],
                 restingHeartRate = total?.get(RestingHeartRateRecord.BPM_AVG)?.toInt(),
                 oxygen = oxygen[date]?.average()?.roundToInt(),
             )
@@ -253,6 +262,9 @@ class HealthStore(private val context: Context, private val workouts: WorkoutSto
     private fun name(id: Long, part: String) = "salustua-$id-$part"
 
     companion object {
+        private val AWAKE = setOf(
+            SleepSessionRecord.STAGE_TYPE_AWAKE, SleepSessionRecord.STAGE_TYPE_AWAKE_IN_BED, SleepSessionRecord.STAGE_TYPE_OUT_OF_BED,
+        )
         /** Cadence falls under the permission for workouts. */
         val WRITE = setOf(
             HealthPermission.getWritePermission(ExerciseSessionRecord::class),

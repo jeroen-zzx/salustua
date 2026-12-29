@@ -63,7 +63,8 @@ class MeasuresTest {
     fun `new measurements survive being stored`() {
         val workout = ride(10) { 200 + it }.copy(
             power = listOf(Reading(start + 1_000, 150)), oxygen = listOf(Reading(start + 2_000, 97)), steps = 12,
-            marks = listOf(Mark(start + 3_000, Effort.FAST)), rallies = "1121",
+            marks = listOf(Mark(start + 3_000, Effort.FAST), Mark(start + 7_000, Effort.EASY, true)), rallies = "1121", felt = 3,
+            sets = listOf(LiftSet(start + 4_000, "Squat, \"diep\"", 8, 62.5)),
         )
         assertEquals(workout, workoutFromJson(workout.toJson()))
     }
@@ -125,13 +126,15 @@ class MeasuresTest {
 
     @Test
     fun `heart rate zones and load`() {
-        assertEquals(listOf(1, 2, 3, 4, 5), listOf(100, 110, 140, 150, 180).map { zone(it, 180) })
+        val limits = limits(Sport.BIKE, emptyList(), 180, Heart(), start)
+        assertEquals(Limits(135, 158, 180), limits)
+        assertEquals(listOf(1, 2, 3, 4, 5), listOf(100, 114, 140, 150, 180).map(limits::zone))
         assertEquals(180, Profile(birthYear = 1986).highestHeartRate(2026))
         assertEquals(175, Profile(birthYear = 1986, maxHeartRate = 175).highestHeartRate(2026))
         val workout = Workout(Sport.BIKE, start, start + 600_000, heartRate = List(300) { Reading(start + it * 1_000L, 150) })
         // The last reading counts for ten seconds.
-        assertArrayEquals(longArrayOf(0, 0, 0, 309, 0), workout.zones(180))
-        assertEquals(30, workout.load(180)) // 309 s in zone 4 and 291 s without heart rate.
+        assertArrayEquals(longArrayOf(0, 0, 0, 309, 0), workout.zones(limits))
+        assertEquals(30, workout.load(limits)) // 309 s in zone 4 and 291 s without heart rate.
         assertEquals(20, workout.load(null))
     }
 
@@ -141,12 +144,12 @@ class MeasuresTest {
         fun on(date: LocalDate) = date.atTime(12, 0).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
             .let { Workout(Sport.ROWING, it, it + 1_800_000) }
         val workouts = listOf(on(today), on(today.minusDays(1)), on(today.minusDays(2)), on(today.minusDays(10)))
-        val weeks = weeks(workouts, today, 3, null)
+        val weeks = weeks(workouts, today, 3, emptyMap())
         assertEquals(LocalDate.of(2026, 12, 28), weeks.last().monday)
         assertEquals(listOf(1, 1, 2), weeks.map { it.workouts })
         assertEquals(60, weeks.last().minutes)
-        assertEquals(Balance(180, 15), balance(workouts, today, null))
-        assertNull(balance(workouts.take(3), today, null))
+        assertEquals(Balance(180, 15), balance(workouts, today, emptyMap()))
+        assertNull(balance(workouts.take(3), today, emptyMap()))
     }
 
     @Test

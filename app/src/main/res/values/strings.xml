@@ -169,12 +169,8 @@
     <string name="arrange_note">Hold a meter to drag it. S, M and L change its size. The cover screen and the unfolded one each keep their own layout, per sport.</string>
     <string name="usual_layout">Back to the usual layout</string>
     <string name="effort_warmup">Warm-up</string>
-    <string name="effort_jog">Jogging</string>
     <string name="effort_easy">Easy</string>
-    <string name="effort_steady">Steady</string>
-    <string name="effort_fast">Fast</string>
     <string name="effort_sprint">Sprint</string>
-    <string name="effort_walk">Walking</string>
     <string name="effort_recovery">Recovery</string>
     <string name="no_phase">No phase</string>
     <string name="added_up">Added up</string>
@@ -215,7 +211,6 @@
     <string name="per_turn">Metres per turn of the pedals</string>
     <string name="per_turn_note">Your sensor only measures cadence, so speed and distance are estimates. Leave this empty to use the speed the sensor reports, about 4.3 metres per turn. A higher number makes every ride longer.</string>
     <string name="outside">Outside</string>
-    <string name="safety">Security</string>
     <string name="lock">Lock the app</string>
     <string name="lock_note">Asks for fingerprint, face or your phone\'s own lock, also after a minute away. A running workout stays reachable.</string>
     <string name="lock_unavailable">Set a screen lock on your phone first</string>
@@ -245,4 +240,128 @@
     <string name="look_power">Keep moving while saving power</string>
     <string name="look_reset">Back to the standard</string>
     <string name="look_percent">%1$d%%</string>
+    <string name="effort_steady">Middle</string>
+    <string name="effort_fast">Hard</string>
+    <string name="effort_cooldown">Cooling down</string>
+    <string name="phases_note">What you choose yourself helps the app to adjust your heart rate limits.</string>
+    <string name="change_phases">Change phases</string>
+    <string name="suggest_phases">Suggest phases from heart rate</string>
+    <string name="suggest_phase">Heart rate %1$d: set to %2$s</string>
+    <string name="round_of">Round %1$d of %2$d</string>
+    <string name="then">then %1$s</string>
+    <string name="timer">Interval timer</string>
+    <string name="timer_start">Start interval timer: %1$d × %2$s, rest %3$s</string>
+    <string name="timer_stop">Stop interval timer</string>
+    <string name="timer_done">Done, well done</string>
+    <string name="timer_says">%1$s, %2$s</string>
+    <string name="timer_note">Start it during a workout, under Phase. It then chooses the phases and vibrates at every change. Takes %1$s now.</string>
+    <string name="rounds">Rounds</string>
+    <string name="speak_timer">Also by voice</string>
+    <string name="seconds_spoken">%1$d seconds</string>
+    <string name="sets">Sets</string>
+    <string name="rest">Rest</string>
+    <string name="rest_over">Rest is over</string>
+    <string name="rest_between">Rest between sets</string>
+    <string name="rest_reminder">Remind after</string>
+    <string name="off">off</string>
+    <string name="next_set">Now: %1$s, set %2$d of %3$d</string>
+    <string name="routine_done">You did the whole routine.</string>
+    <string name="exercise">Exercise</string>
+    <string name="reps">Repetitions</string>
+    <string name="kilos">Weight (kg)</string>
+    <string name="set_done">Set done</string>
+    <string name="name_exercise">Choose an exercise or type its name.</string>
+    <string name="undo_set">Remove last set</string>
+    <string name="set_text">%1$d × %2$s kg</string>
+    <string name="reps_text">%1$d×</string>
+    <string name="lifted">Lifted together</string>
+    <string name="less">%1$s down</string>
+    <string name="more">%1$s up</string>
+    <string name="routines">Routines</string>
+    <string name="routines_note">During the workout a routine fills in the next exercise, repetitions and weight.</string>
+    <string name="new_routine">New routine</string>
+    <string name="routine_name">Name of the routine</string>
+    <string name="add_exercise">Add exercise</string>
+    <string name="change">Change</string>
+    <string name="routine_wrong">Give the routine a name, and every exercise a name, sets and repetitions.</string>
+    <string name="routine_taken">There is a routine with this name already.</string>
+    <string name="felt">How hard was it?</string>
+    <string name="felt_easy">Easy</string>
+    <string name="felt_middle">Middle</string>
+    <string name="felt_hard">Hard</string>
+    <string name="felt_max">All out</string>
+    <string name="felt_note">From this the app learns which heart rates are low, middle and high for you in this sport.</string>
+    <string name="advice">Advice for today</string>
+    <string name="go_full">Going all out is fine</string>
+    <string name="go_middle">Keep it easy or middle</string>
+    <string name="go_easy">Better easy, or a day of rest</string>
+    <string name="slept">Slept: %1$s, usually %2$s.</string>
+    <string name="reason_short_night">You slept very little.</string>
+    <string name="reason_less">You slept less than is good for you.</string>
+    <string name="reason_short_nights">You slept too little for three nights now.</string>
+    <string name="reason_resting">Your resting heart rate is higher than usual.</string>
+    <string name="reason_hard">You trained hard yesterday or today already.</string>
+    <string name="reason_load">You trained much more than usual this week.</string>
+    <string name="advice_note">A rule of thumb from sleep, heart rate and training, no medical advice. When you don\'t feel well, skip it.</string>
+    <string name="records">Records and progress</string>
+    <string name="best">Records</string>
+    <string name="records_empty">No records for this sport yet.</string>
+    <string name="records_guess">Distance, speed and power are estimates for this sport.</string>
+    <string name="progress">Progress</string>
+    <string name="minutes_twelve_weeks">Minutes per week, last twelve weeks</string>
+    <string name="kilos_twelve_weeks">Kilos lifted per week</string>
+    <string name="further">You get %1$d%% further per heartbeat than in the four weeks before.</string>
+    <string name="less_far">You get %1$d%% less far per heartbeat than in the four weeks before.</string>
+    <string name="as_far">You get as far per heartbeat as in the four weeks before.</string>
+    <string name="fastest">Fastest %1$s</string>
+    <string name="half_marathon">half marathon</string>
+    <string name="marathon">marathon</string>
+    <string name="whole_kilometres">%1$d km</string>
+    <string name="longest">Furthest</string>
+    <string name="lasted">Longest</string>
+    <string name="best_speed">Highest average speed</string>
+    <string name="best_watts">Highest power</string>
+    <string name="one_time">%1$s, one time</string>
+    <string name="zones_note">For you in this sport: zones 1 and 2 are easy, 3 and 4 middle, and 5 is hard.</string>
+    <string name="limits_need_year">Fill in your year of birth or highest heart rate under Profile. Then the app knows what is high and low for you.</string>
+    <string name="limits_low">Easy: below %1$d</string>
+    <string name="limits_middle">Middle: %1$d up to %2$d</string>
+    <string name="limits_high">Hard: from %1$d (highest %2$d)</string>
+    <string name="limits_fixed">Fixed.</string>
+    <string name="limits_usual">Still an average. Say after a workout how hard it was, and this becomes personal.</string>
+    <string name="limits_learn">Adjust by itself</string>
+    <string name="limits_learn_note">Learns from the phases you choose, from how hard a workout was and from long, even workouts outside.</string>
+    <string name="limits_own">Set it myself</string>
+    <string name="limits_own_note">This is the new starting point. Workouts from now on can still move it.</string>
+    <string name="limits_from_middle">Middle begins at</string>
+    <string name="limits_from_high">Hard begins at</string>
+    <string name="limits_reset">Back to calculated</string>
+    <string name="per_sport">Per sport</string>
+    <string name="whole_app">Whole app</string>
+    <string name="privacy_title">Privacy and safety</string>
+    <string name="auto_backup">Automatic backup</string>
+    <string name="auto_backup_note">Makes a backup after every workout, and on other days when you open the app, in a folder you choose. The last %1$d are kept. Choose a folder that goes to your own cloud, so you are also covered when you lose your phone.</string>
+    <string name="auto_backup_last">Last backup: %1$s</string>
+    <string name="auto_backup_failed">The last backup failed. Choose the folder again.</string>
+    <string name="auto_backup_off">Switch off</string>
+    <string name="choose_folder">Choose folder</string>
+    <string name="other_folder">Choose another folder</string>
+    <plurals name="minutes_spoken">
+        <item quantity="one">%1$d minute</item>
+        <item quantity="other">%1$d minutes</item>
+    </plurals>
+    <plurals name="limits_learned">
+        <item quantity="one">Learned from %1$d workout.</item>
+        <item quantity="other">Learned from %1$d workouts.</item>
+    </plurals>
+    <string-array name="exercises">
+        <item>Squat</item>
+        <item>Bench press</item>
+        <item>Deadlift</item>
+        <item>Barbell row</item>
+        <item>Overhead press</item>
+        <item>Pull-up</item>
+        <item>Push-up</item>
+        <item>Lunges</item>
+    </string-array>
 </resources>
