@@ -16,8 +16,8 @@ android {
         applicationId = "io.github.jeroenzzx.salustua"
         minSdk = 34 // Health Connect is part of Android from here on.
         targetSdk = 36
-        versionCode = 9
-        versionName = "0.6.0"
+        versionCode = 10
+        versionName = "0.7.0"
     }
 
     signingConfigs {
