@@ -7,10 +7,10 @@
         android:strokeLineCap="round" android:strokeLineJoin="round">
         <aapt:attr name="android:strokeColor">
             <gradient android:startX="26" android:startY="38" android:endX="82" android:endY="72" android:type="linear">
-                <item android:offset="0" android:color="#5E462E" />
-                <item android:offset="0.35" android:color="#C9A87C" />
-                <item android:offset="0.6" android:color="#A87D4B" />
-                <item android:offset="1" android:color="#C9A87C" />
+                <item android:offset="0" android:color="#4F3226" />
+                <item android:offset="0.35" android:color="#E3AE8E" />
+                <item android:offset="0.6" android:color="#B5805F" />
+                <item android:offset="1" android:color="#E3AE8E" />
             </gradient>
         </aapt:attr>
     </path>

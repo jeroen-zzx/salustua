@@ -27,7 +27,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -137,28 +136,30 @@ fun RecordingScreen(live: Live) = Page(
     }
     if (workout.sport.phases) PhaseKeys(live)
     if (workout.sport.racket) ScoreKeys(workout, workout.sport == Sport.PADEL && settings.goldenPoint)
-    Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-        QuietButton(stringResource(if (edit) R.string.done_editing else R.string.arrange), { edit = !edit })
-        if (Recorder.measureOxygen != null && !live.oxygenBusy) {
-            QuietButton(stringResource(R.string.measure_oxygen), { Recorder.measureOxygen?.invoke() })
+    Panel {
+        Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+            QuietButton(stringResource(if (edit) R.string.done_editing else R.string.arrange), { edit = !edit })
+            if (Recorder.measureOxygen != null && !live.oxygenBusy) {
+                QuietButton(stringResource(R.string.measure_oxygen), { Recorder.measureOxygen?.invoke() })
+            }
         }
-    }
-    if (workout.sport.gps) {
-        Text(
-            stringResource(
-                when (live.place) {
-                    PlaceState.SEARCHING -> R.string.gps_searching
-                    PlaceState.VAGUE -> R.string.gps_vague
-                    PlaceState.GOOD -> R.string.gps_good
-                    PlaceState.OFF -> R.string.gps_off
-                },
-            ),
-            color = Fold.Quiet,
-        )
-    }
-    live.links.forEach { (name, link) ->
-        val battery = live.battery[name]?.let { " · $it%" }.orEmpty()
-        Text("$name: ${stringResource(link.text)}$battery", color = Fold.Quiet)
+        if (workout.sport.gps) {
+            Text(
+                stringResource(
+                    when (live.place) {
+                        PlaceState.SEARCHING -> R.string.gps_searching
+                        PlaceState.VAGUE -> R.string.gps_vague
+                        PlaceState.GOOD -> R.string.gps_good
+                        PlaceState.OFF -> R.string.gps_off
+                    },
+                ),
+                color = Fold.Quiet,
+            )
+        }
+        live.links.forEach { (name, link) ->
+            val battery = live.battery[name]?.let { " · $it%" }.orEmpty()
+            Text("$name: ${stringResource(link.text)}$battery", color = Fold.Quiet)
+        }
     }
 }
 
@@ -173,7 +174,7 @@ private fun Context.keep(workout: Workout) {
 fun FinishScreen(workout: Workout, onDone: (Long?) -> Unit) = Page(stringResource(R.string.done)) {
     val context = LocalContext.current
     var discard by remember { mutableStateOf(false) }
-    Text("${stringResource(workout.sport.title)} · ${durationText(workout.seconds)}")
+    Panel { Text("${stringResource(workout.sport.title)} · ${durationText(workout.seconds)}") }
 
     fun save(entry: Pair<Int, Int>?) {
         context.keep(workout.calculated(context.app.settings.profile.value, entry))
@@ -183,11 +184,11 @@ fun FinishScreen(workout: Workout, onDone: (Long?) -> Unit) = Page(stringResourc
 
     if (workout.sport == Sport.ROWING) {
         RowingForm(null, onSave = ::save)
-        QuietButton(stringResource(R.string.save_without_strokes), { save(null) })
+        SecondaryButton(stringResource(R.string.save_without_strokes), { save(null) })
     } else {
         PrimaryButton(stringResource(R.string.save), { save(null) })
     }
-    QuietButton(stringResource(R.string.discard), { discard = true })
+    SecondaryButton(stringResource(R.string.discard), { discard = true })
     if (discard) {
         Confirm(R.string.discard_question, R.string.discard, { discard = false }) {
             Recorder.clear(context)
@@ -227,11 +228,7 @@ private fun RowingForm(rowing: Rowing?, minutesOk: Boolean = true, onSave: (Pair
     val strokesValue = strokes.trim().toIntOrNull()?.takeIf { it in 1..99_999 }
     Panel {
         // Zero stands for not chosen yet, so a forgotten level never slips through.
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-            Text(stringResource(R.string.level_short))
-            Text(if (level == 0) "–" else "$level", style = MaterialTheme.typography.titleLarge, color = Fold.Champagne)
-        }
-        Rail(stringResource(R.string.level_short), level, 0..Profile.LEVELS) { level = it }
+        Rail(stringResource(R.string.level_short), level, 0..Profile.LEVELS, if (level == 0) "–" else "$level") { level = it }
         NumberField(stringResource(R.string.strokes), strokes) { strokes = it }
     }
     PrimaryButton(
@@ -246,8 +243,10 @@ fun EnterRowingScreen(onDone: (Long?) -> Unit) = Page(stringResource(R.string.en
     val context = LocalContext.current
     var minutes by rememberSaveable { mutableStateOf("") }
     val length = minutes.number()?.takeIf { it > 0 && it <= 600 }
-    Text(stringResource(R.string.enter_rowing_note))
-    NumberField(stringResource(R.string.minutes), minutes) { minutes = it }
+    Panel {
+        Text(stringResource(R.string.enter_rowing_note), color = Fold.Quiet)
+        NumberField(stringResource(R.string.minutes), minutes) { minutes = it }
+    }
     RowingForm(null, minutesOk = length != null) { entry ->
         val end = System.currentTimeMillis()
         val workout = Workout(Sport.ROWING, end - ((length ?: 0.0) * 60_000).toLong(), end)
@@ -255,7 +254,7 @@ fun EnterRowingScreen(onDone: (Long?) -> Unit) = Page(stringResource(R.string.en
         context.keep(workout)
         onDone(workout.id)
     }
-    QuietButton(stringResource(R.string.cancel), { onDone(null) })
+    SecondaryButton(stringResource(R.string.cancel), { onDone(null) })
 }
 
 @Composable
@@ -267,10 +266,10 @@ fun WorkoutScreen(workout: Workout, onBack: () -> Unit) = Page(stringResource(wo
     var edit by rememberSaveable { mutableStateOf(false) }
     var delete by remember { mutableStateOf(false) }
 
-    Text(dateText(workout.start), color = Fold.Quiet)
     val splits = remember(workout) { workout.splits() }
     if (workout.track.size > 1) Panel(stringResource(R.string.route)) { RouteMap(workout.track, workout.pauses) }
     Panel {
+        Text(dateText(workout.start), color = Fold.Quiet)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             workout.metres?.takeIf { workout.rowing == null && it > 0 }?.let {
                 val far = distanceText(it)
@@ -321,13 +320,13 @@ fun WorkoutScreen(workout: Workout, onBack: () -> Unit) = Page(stringResource(wo
             }
         }
     }
-    if (workout.kcal == null) Text(stringResource(R.string.kcal_needs_profile), color = Fold.Quiet)
-    if (workout.rowing != null) {
-        val measured = workout.rowing.forceKg != Profile.guessedForce(workout.rowing.level)
-        Text(
-            stringResource(if (measured) R.string.estimate_measured else R.string.estimate_guessed),
-            style = MaterialTheme.typography.bodySmall,
-        )
+    // On glass, so the words never run across the bronze line.
+    if (workout.kcal == null || workout.rowing != null) Panel {
+        if (workout.kcal == null) Text(stringResource(R.string.kcal_needs_profile), color = Fold.Quiet)
+        if (workout.rowing != null) {
+            val measured = workout.rowing.forceKg != Profile.guessedForce(workout.rowing.level)
+            Text(stringResource(if (measured) R.string.estimate_measured else R.string.estimate_guessed), color = Fold.Quiet)
+        }
     }
     Chart(R.string.heart_rate, workout.heartRate, workout)
     val highest = profile.highestHeartRate(Instant.ofEpochMilli(workout.start).atZone(ZoneId.systemDefault()).year)
@@ -366,8 +365,8 @@ fun WorkoutScreen(workout: Workout, onBack: () -> Unit) = Page(stringResource(wo
         file.writeText(workout.toTcx(app.settings.shareRowingDistance))
         context.share(file, "application/octet-stream")
     })
-    QuietButton(stringResource(R.string.delete), { delete = true })
-    QuietButton(stringResource(R.string.back), onBack)
+    SecondaryButton(stringResource(R.string.delete), { delete = true })
+    SecondaryButton(stringResource(R.string.back), onBack)
     if (delete) {
         Confirm(R.string.delete_question, R.string.delete, { delete = false }) {
             app.scope.launch {
@@ -423,7 +422,7 @@ private fun PartsPanel(parts: List<Part>, sport: Sport) = Panel(stringResource(R
     }
     val kinds = parts.filter { it.effort != null }.groupBy { it.effort }
     if (kinds.values.any { it.size > 1 }) {
-        Text(stringResource(R.string.added_up), Modifier, Fold.Champagne, style = MaterialTheme.typography.titleMedium)
+        Text(stringResource(R.string.added_up), style = MaterialTheme.typography.titleMedium)
         kinds.toSortedMap(compareBy { it }).forEach { (effort, same) ->
             val metres = same.mapNotNull { it.metres }.takeIf { it.isNotEmpty() }?.sum()
             line("${same.size} × ${stringResource(effort!!.title(sport))}", same.sumOf { it.seconds }, metres, null)
@@ -453,24 +452,18 @@ private fun Chart(title: Int, readings: List<Reading>, workout: Workout) {
                 val time = (workout.end - workout.start).coerceAtLeast(1).toFloat()
                 val range = (high - low).coerceAtLeast(10).toFloat()
                 val path = Path()
-                val under = Path()
                 var before: Reading? = null
                 readings.forEach { reading ->
                     val x = (reading.at - workout.start) / time * size.width
                     val y = size.height - (reading.value - low) / range * size.height
                     val last = before
                     if (last == null || reading.at - last.at > 15_000) {
-                        if (last != null) under.lineTo((last.at - workout.start) / time * size.width, size.height)
                         path.moveTo(x, y)
-                        under.moveTo(x, size.height)
                     } else {
                         path.lineTo(x, y)
                     }
-                    under.lineTo(x, y)
                     before = reading
                 }
-                before?.let { under.lineTo((it.at - workout.start) / time * size.width, size.height) }
-                drawPath(under, Brush.verticalGradient(listOf(Fold.Bronze.copy(alpha = 0.28f), Fold.Bronze.copy(alpha = 0.02f))))
                 for (line in 0..4) {
                     val y = size.height * line / 4
                     drawLine(Fold.Rim, Offset(0f, y), Offset(size.width, y))
@@ -484,7 +477,7 @@ private fun Chart(title: Int, readings: List<Reading>, workout: Workout) {
                     val x = (it.at - workout.start) / time * size.width
                     drawLine(Fold.Sand.copy(alpha = 0.35f), Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
                 }
-                drawPath(path, Fold.Champagne, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+                drawPath(path, Fold.Bronze, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
             }
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
                 Text("0:00", style = MaterialTheme.typography.bodySmall)

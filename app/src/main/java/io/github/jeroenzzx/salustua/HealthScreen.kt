@@ -40,7 +40,7 @@ fun HealthScreen(workouts: List<Workout>) = Page(stringResource(R.string.health)
         Progress(stringResource(R.string.minutes_of, week.minutes, goalMinutes), week.minutes, goalMinutes)
         Progress(stringResource(R.string.workouts_of, week.workouts, goalWorkouts), week.workouts, goalWorkouts)
         if (edit) {
-            Rail(stringResource(R.string.goal_minutes), goalMinutes / 15, 1..40) {
+            Rail(stringResource(R.string.goal_minutes), goalMinutes / 15, 1..40, "$goalMinutes") {
                 goalMinutes = it * 15
                 settings.goalMinutes = goalMinutes
             }

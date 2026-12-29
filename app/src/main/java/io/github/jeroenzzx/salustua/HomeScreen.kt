@@ -83,7 +83,7 @@ fun TrainScreen(onEnterRowing: () -> Unit) = Page(stringResource(R.string.train)
             PrimaryButton(stringResource(R.string.allow), { ask.launch(NEEDED + Manifest.permission.POST_NOTIFICATIONS) })
         }
     }
-    QuietButton(stringResource(R.string.enter_rowing), onEnterRowing)
+    SecondaryButton(stringResource(R.string.enter_rowing), onEnterRowing)
 }
 
 private val RECORDED = Sport.entries - Sport.OTHER
@@ -209,7 +209,7 @@ fun HistoryScreen(workouts: List<Workout>, onOpen: (Long) -> Unit) = Column(Modi
         if (wide) {
             item { Text(stringResource(R.string.history), width, style = MaterialTheme.typography.headlineMedium) }
         }
-        if (workouts.isEmpty()) item { Text(stringResource(R.string.history_empty), width, color = Fold.Quiet) }
+        if (workouts.isEmpty()) item { Box(width) { Panel { Text(stringResource(R.string.history_empty), color = Fold.Quiet) } } }
         items(workouts, key = { it.id }) { workout -> WorkoutRow(workout, width) { onOpen(workout.id) } }
     }
 }
@@ -219,7 +219,7 @@ private fun WorkoutRow(workout: Workout, modifier: Modifier, onClick: () -> Unit
     modifier.glass().clip(Fold.Corner).clickable(onClick = onClick).padding(16.dp, 14.dp),
     Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
 ) {
-    Icon(workout.sport.icon, null, Modifier.size(22.dp), Fold.Champagne)
+    Icon(workout.sport.icon, null, Modifier.size(20.dp), Fold.Quiet)
     Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
             Text(stringResource(workout.sport.title), style = MaterialTheme.typography.titleMedium)

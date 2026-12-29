@@ -148,11 +148,11 @@ fun RouteMap(track: List<Point>, pauses: List<Pause>) {
             if (before == null || pauses.any { it.from < point.at && it.to > before.at }) path.moveTo(at.x, at.y)
             else path.lineTo(at.x, at.y)
         }
-        drawPath(path, Fold.Champagne, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        drawPath(path, Fold.Bronze, style = Stroke(3.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         drawCircle(Fold.Obsidian, 6.dp.toPx(), spot(track.first()))
         drawCircle(Fold.Sand, 4.dp.toPx(), spot(track.first()))
         drawCircle(Fold.Obsidian, 6.dp.toPx(), spot(track.last()))
-        drawCircle(Fold.Bronze, 4.dp.toPx(), spot(track.last()))
+        drawCircle(Fold.Sand, 4.dp.toPx(), spot(track.last()))
     }
     if (online) Text("© OpenStreetMap", style = MaterialTheme.typography.bodySmall, color = Fold.Quiet)
 }

@@ -2,21 +2,26 @@ package io.github.jeroenzzx.salustua
 
 import android.view.Surface
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import java.util.TimeZone
+import kotlin.math.sqrt
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LightTest {
-    private val window = Size(1000f, 2000f)
+    /** Rows are east, north and up; columns the right side, the top and the face of the phone. */
+    private val flat = floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f)
+    private val uprightLookingSouth = floatArrayOf(-1f, 0f, 0f, 0f, 0f, 1f, 0f, 1f, 0f)
+
+    private fun from(east: Float, north: Float, up: Float) = Sky(east, north, up, 1f, 1f, 1f)
 
     @Test
-    fun `the lamp follows the phone in both directions`() {
-        val rest = lampOver(window, Offset(0f, 0.6f))
-        assertTrue(lampOver(window, Offset(0.3f, 0.6f)).x > rest.x)
-        assertTrue(lampOver(window, Offset(-0.3f, 0.6f)).x < rest.x)
-        assertTrue(lampOver(window, Offset(0f, 0.9f)).y < rest.y)
-        assertTrue(lampOver(window, Offset(0f, 0.1f)).y > rest.y)
+    fun `the light comes from the side of the sun`() {
+        assertEquals(1f, seenBy(flat, from(1f, 0f, 0f), Surface.ROTATION_0).x)
+        assertEquals(1f, seenBy(flat, from(0f, 1f, 0f), Surface.ROTATION_0).y)
+        // Whoever looks south has the east on the left.
+        assertEquals(-1f, seenBy(uprightLookingSouth, from(1f, 0f, 0f), Surface.ROTATION_0).x)
+        assertEquals(1f, seenBy(uprightLookingSouth, from(0f, 0f, 1f), Surface.ROTATION_0).y)
     }
 
     @Test
@@ -26,5 +31,37 @@ class LightTest {
         assertEquals(1f, onScreen(-1f, 0f, Surface.ROTATION_90).y)
         assertEquals(1f, onScreen(0f, -1f, Surface.ROTATION_180).y)
         assertEquals(1f, onScreen(1f, 0f, Surface.ROTATION_270).y)
+    }
+
+    @Test
+    fun `the sun is where an almanac puts it`() {
+        // Compared with the Astral library: Utrecht in winter and early on a summer morning, and Sydney in the afternoon.
+        listOf(
+            Triple(1_782_014_400_000, 52.0 to 5.0, 56.16 to 4.06),
+            Triple(1_798_542_300_000, 52.0 to 5.0, 171.23 to 14.35),
+            Triple(1_767_247_200_000, -34.0 to 151.0, 265.16 to 36.76),
+        ).forEach { (moment, place, expected) ->
+            val sun = sunAt(moment, place.first, place.second)
+            assertEquals(expected.first, sun.compass, 0.1)
+            assertEquals(expected.second, sun.height, 0.1)
+        }
+    }
+
+    @Test
+    fun `a time zone is place enough`() {
+        assertEquals(52.0 to 5.0, placeOf(TimeZone.getTimeZone("Europe/Amsterdam")))
+        assertEquals(40.0 to -4.0, placeOf(TimeZone.getTimeZone("Europe/Madrid")))
+        assertEquals(-35.0 to -58.0, placeOf(TimeZone.getTimeZone("America/Argentina/Buenos_Aires")))
+        assertEquals(45.0 to 30.0, placeOf(TimeZone.getTimeZone("GMT+02:00")))
+    }
+
+    @Test
+    fun `light never comes from below, not even at night`() {
+        val zone = TimeZone.getTimeZone("Europe/Amsterdam")
+        repeat(48) { half ->
+            val sky = Sky.at(1_798_502_400_000 + half * 1_800_000L, zone)
+            assertTrue(sky.up > 0.49f)
+            assertEquals(1f, sqrt(sky.east * sky.east + sky.north * sky.north + sky.up * sky.up), 0.001f)
+        }
     }
 }

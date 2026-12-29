@@ -113,7 +113,7 @@ fun ProfileScreen() = Page(stringResource(R.string.profile)) {
         }
     }
 
-    if (wrong) Text(stringResource(R.string.profile_wrong), color = MaterialTheme.colorScheme.error)
+    if (wrong) Panel { Text(stringResource(R.string.profile_wrong), color = MaterialTheme.colorScheme.error) }
     PrimaryButton(stringResource(R.string.save), {
         // An empty field is fine, a field with something unreadable is not.
         fun read(text: String, range: ClosedRange<Double>): Double? {

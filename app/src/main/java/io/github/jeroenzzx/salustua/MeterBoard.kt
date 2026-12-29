@@ -34,7 +34,6 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -202,7 +201,7 @@ fun MeterBoard(live: Live, soFar: Workout, now: Long, tiles: List<Tile>, edit: B
                         Modifier.zIndex(if (isHeld) 1f else 0f)
                             .offset { if (isHeld) IntOffset(pull.x.roundToInt(), pull.y.roundToInt()) else place }
                             .size(tileWidth * cell.columns, rowHeight * cell.rows)
-                            .then(if (isHeld) Modifier.glass(bronzeRim = true) else Modifier)
+                            .then(if (isHeld) Modifier.background(Fold.Glass, Fold.Corner).border(1.dp, Fold.Bronze, Fold.Corner) else Modifier)
                             .drawBehind {
                                 // Hairlines between the meters, none along the edge of the glass.
                                 val line = 1.dp.toPx()
@@ -277,7 +276,7 @@ private fun TileFace(tile: Tile, shown: Shown, live: Live, edit: Boolean) {
     Column(Modifier.fillMaxSize().padding(14.dp, 10.dp)) {
         Text(
             if (edit) stringResource(tile.meter.title) + " " else stringResource(tile.meter.title),
-            Modifier.padding(end = if (edit) 76.dp else 0.dp), Fold.Quiet, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            Modifier.padding(end = if (edit) 88.dp else 0.dp), Fold.Quiet, maxLines = 1, overflow = TextOverflow.Ellipsis,
             style = MaterialTheme.typography.bodySmall,
         )
         Row(Modifier.weight(1f).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -316,13 +315,12 @@ private fun Trace(readings: List<Reading>, start: Long, modifier: Modifier) = Ca
         val y = size.height * (0.95f - 0.9f * (reading.value - low) / range)
         if (index == 0 || reading.at - seen[index - 1].at > 15_000) line.moveTo(x, y) else line.lineTo(x, y)
     }
-    drawPath(line, Fold.Champagne, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPath(line, Fold.Bronze, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
 }
 
 @Composable
 private fun SmallKey(text: String, about: String, onClick: () -> Unit) = Box(
-    Modifier.size(40.dp).padding(5.dp).slot(Fold.Radius)
-        .tapped(about, onClick),
+    Modifier.size(48.dp).tapped(about, onClick).padding(8.dp).slot(Fold.Radius),
     Alignment.Center,
 ) { Text(text, style = MaterialTheme.typography.labelMedium, maxLines = 1) }
 
@@ -387,12 +385,11 @@ fun Bars(values: List<Int?>, goal: Int? = null) = Canvas(Modifier.fillMaxWidth()
         drawLine(Fold.Rim, Offset(0f, y), Offset(size.width, y))
     }
     val step = size.width / values.size
-    val fill = Brush.verticalGradient(listOf(Fold.Bronze, Fold.Espresso.copy(alpha = 0.5f)))
     values.forEachIndexed { index, value ->
         if (value == null || value == 0) return@forEachIndexed
         val height = size.height * value / top
         drawRoundRect(
-            fill, Offset(index * step + step * 0.18f, size.height - height),
+            Fold.Bronze, Offset(index * step + step * 0.18f, size.height - height),
             Size(step * 0.64f, height),
             CornerRadius(3.dp.toPx()), alpha = if (index == values.lastIndex) 1f else 0.7f,
         )

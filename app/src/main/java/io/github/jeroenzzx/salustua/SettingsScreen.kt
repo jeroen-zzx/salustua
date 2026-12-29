@@ -88,8 +88,8 @@ fun SettingsScreen() = Page(stringResource(R.string.settings)) {
             stringResource(R.string.share_log),
             { Recorder.lastLog(context)?.let { context.share(it, "text/plain") } },
         )
+        Text("Salustua ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall, color = Fold.Quiet)
     }
-    Text("Salustua ${BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodySmall, color = Fold.Quiet)
 }
 
 /** Getting workouts in from other apps, and all of it out to a file and back. */
@@ -152,7 +152,7 @@ private fun Moving() {
             Text(stringResource(R.string.backup_note), color = Fold.Quiet)
             SecondaryButton(stringResource(R.string.backup), { create.launch("salustua-${LocalDate.now()}.zip") })
         }
-        result?.let { Text(it, color = Fold.Champagne) }
+        result?.let { Text(it) }
     }
 }
 
