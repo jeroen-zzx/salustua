@@ -104,17 +104,26 @@ class Settings(private val app: Context) {
 
     private fun text(name: String): String? = prefs.getString(name, null)
 
-    fun plan(sport: Sport) = Plan.from(text("plan-${sport.name}"))
+    /** Until there are any, the interval timers of before that were changed. */
+    var plans: List<Plan>
+        get() = if (prefs.contains("plans")) plansFrom(text("plans")) else Sport.entries.mapNotNull {
+            Plan.fromOldTimer(app.getString(R.string.usual_plan), it, text("plan-${it.name}"))
+        }
+        set(value) = prefs.edit { putString("plans", value.asText()) }
 
-    fun save(sport: Sport, plan: Plan) = prefs.edit { putString("plan-${sport.name}", plan.asText()) }
+    /** Name of the plan or routine to start with: empty for none, or null when that was never chosen. */
+    fun chosenPlan(sport: Sport): String? = text("chosen-${sport.name}")
+
+    fun chosenPlan(sport: Sport, name: String?) = prefs.edit { putString("chosen-${sport.name}", name) }
+
+    /** Whether a band vibrates along with the phone. */
+    var buzzBand: Boolean
+        get() = flag("buzzBand", true)
+        set(value) = prefs.edit { putBoolean("buzzBand", value) }
 
     var routines: List<Routine>
         get() = routinesFrom(text("routines"))
         set(value) = prefs.edit { putString("routines", value.asText()) }
-
-    var lastRoutine: String?
-        get() = text("lastRoutine")
-        set(value) = prefs.edit { putString("lastRoutine", value) }
 
     /** Seconds between two sets, or 0 for no reminder. */
     var restSeconds: Int
@@ -183,7 +192,7 @@ class Settings(private val app: Context) {
 
     fun speakSplits(sport: Sport, on: Boolean) = set("speakSplits", sport, on)
 
-    /** Say what comes next with the interval timer, or that the rest between sets is over. */
+    /** Say what comes next in a plan, or that the rest between sets is over. */
     fun speakTimer(sport: Sport) = flag("speakTimer", sport)
 
     fun speakTimer(sport: Sport, on: Boolean) = set("speakTimer", sport, on)
@@ -274,8 +283,8 @@ class Settings(private val app: Context) {
     }
 
     private companion object {
-        val FLAGS = Regex("(shareRowingDistance|goldenPoint|musicKeys|pauseMusic|smallWindow|(autoPause|speakSplits|speakTimer)(-[A-Z]+)?)")
-        val MOVES = Regex("(${FLAGS.pattern}|goalMinutes|goalWorkouts|restSeconds|lastSport|routines|lastRoutine|(heart|plan|music|apps)-[A-Z]+|meters-[A-Z]+-(true|false))")
+        val FLAGS = Regex("(shareRowingDistance|goldenPoint|buzzBand|musicKeys|pauseMusic|smallWindow|(autoPause|speakSplits|speakTimer)(-[A-Z]+)?)")
+        val MOVES = Regex("(${FLAGS.pattern}|goalMinutes|goalWorkouts|restSeconds|lastSport|routines|plans|(heart|plan|music|apps)-[A-Z]+|meters-[A-Z]+-(true|false))")
     }
 
     private fun number(name: String) = prefs.getString(name, null)?.toDoubleOrNull()

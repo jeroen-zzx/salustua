@@ -79,15 +79,16 @@ class PrivacyActivity : ComponentActivity() {
 
 private val Tabs = listOf(
     Tab(R.string.train, Icons.Pulse),
+    Tab(R.string.plans, Icons.List),
     Tab(R.string.history, Icons.Bars),
     Tab(R.string.health, Icons.Heart),
-    Tab(R.string.profile, Icons.Person),
     Tab(R.string.settings, Icons.Sliders),
 )
 
 private const val ENTER_ROWING = "rowing"
 private const val RECORDS = "records"
 private const val SETTINGS = 4
+private const val HISTORY = 2
 
 /** A recording takes over the screen. Otherwise a tab, with [ENTER_ROWING], [RECORDS], a part of the settings or the id of a workout on top of it. */
 @Composable
@@ -100,11 +101,12 @@ private fun Screens() {
 
     fun finished(id: Long?) {
         open = id?.toString()
-        if (id != null) tab = 1
+        if (id != null) tab = HISTORY
     }
 
     // From a record to its workout and back.
     var recordsOf by rememberSaveable { mutableStateOf<Sport?>(null) }
+    var plansOf by rememberSaveable { mutableStateOf(app.settings.lastSport.takeIf { it in PLANNED } ?: Sport.RUNNING) }
     var fromRecords by rememberSaveable { mutableStateOf(false) }
     fun back() {
         open = if (fromRecords) RECORDS else null
@@ -132,13 +134,16 @@ private fun Screens() {
                 open == ENTER_ROWING -> EnterRowingScreen(::finished)
                 workout != null -> WorkoutScreen(workout, ::back)
                 tab == 0 -> TrainScreen { open = ENTER_ROWING }
-                tab == 1 && open == RECORDS -> RecordsScreen(workouts, recordsOf, { recordsOf = it }, {
+                tab == 1 && open == null -> PlansScreen(plansOf, { plansOf = it }, { open = it.toString() }) { tab = 0 }
+                tab == 1 -> open?.toIntOrNull()?.let { index ->
+                    if (plansOf == Sport.STRENGTH) RoutineScreen(index) { open = null } else PlanScreen(plansOf, index) { open = null }
+                }
+                tab == HISTORY && open == RECORDS -> RecordsScreen(workouts, recordsOf, { recordsOf = it }, {
                     fromRecords = true
                     open = it.toString()
                 }) { open = null }
-                tab == 1 -> HistoryScreen(workouts, { open = RECORDS }) { open = it.toString() }
-                tab == 2 -> HealthScreen(workouts)
-                tab == 3 -> ProfileScreen()
+                tab == HISTORY -> HistoryScreen(workouts, { open = RECORDS }) { open = it.toString() }
+                tab == 3 -> HealthScreen(workouts)
                 else -> SettingsScreen(open) { open = it }
             }
         }

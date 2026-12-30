@@ -9,11 +9,14 @@ It records exercise bike, rowing, running, walking, cycling, tennis, padel and s
 - reads exercise bikes, heart rate straps and cadence sensors that follow the Bluetooth standard;
 - shows the meters you choose, in the size and order you choose, separately per sport and for a folded and an unfolded
   screen;
-- marks phases, from warming up to cooling down, with time, distance and heart rate for each: by hand, as suggested by the
-  heart rate, or by an interval timer that vibrates and speaks;
-- learns per sport which heart rates are low, middle and high for you, from the phases you choose and how hard a workout
+- splits a workout into segments with one key, with time, distance and heart rate for each, and names them from warming up
+  to cooling down if you like;
+- follows plans you make beforehand, with steps by time, distance or until you tap, and blocks that repeat. It vibrates and
+  speaks at every step, on an H59 band too;
+- learns per sport which heart rates are low, middle and high for you, from the kinds of segments you choose and how hard a workout
   felt, or takes your own limits;
-- keeps sets, repetitions and weights of strength workouts, freely or along your own routines, and times the rest;
+- keeps sets, repetitions and weights of strength workouts, freely or along your own days of training, with supersets, rest
+  per exercise, what you lifted last time, and the next day of your schedule ready for you;
 - shows records and progress per sport;
 - gives advice on going all out today, from sleep, resting heart rate and recent training;
 - has keys for the music or podcast of any app, and with your permission shows which song plays;

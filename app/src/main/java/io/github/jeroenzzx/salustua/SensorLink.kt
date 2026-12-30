@@ -71,6 +71,9 @@ class SensorLink(private val context: Context, private val device: BluetoothDevi
         handler.postDelayed(stopOxygen, 45_000)
     }
 
+    /** The band vibrates once per message, so a second apart they can be counted. */
+    private fun buzz(times: Int) = repeat(times) { handler.postDelayed({ write(Band.BUZZ) }, it * 1_000L) }
+
     /** The band measures oxygen by itself now and then, if Gadgetbridge has switched that on. */
     private val askSlow = object : Runnable {
         override fun run() {
@@ -108,6 +111,7 @@ class SensorLink(private val context: Context, private val device: BluetoothDevi
         waiting.clear()
         if (has(Band.SERVICE)) {
             Recorder.measureOxygen = null
+            Recorder.buzzBand = null
             write(Band.STOP)
         }
         handler.postDelayed({
@@ -168,6 +172,7 @@ class SensorLink(private val context: Context, private val device: BluetoothDevi
             handler.removeCallbacks(askSlow)
             handler.postDelayed(askSlow, 3_000)
             Recorder.measureOxygen = ::measureOxygen
+            Recorder.buzzBand = ::buzz
         }
     }
 

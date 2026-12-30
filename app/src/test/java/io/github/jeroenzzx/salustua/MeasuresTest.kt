@@ -60,10 +60,22 @@ class MeasuresTest {
     }
 
     @Test
+    fun `segments by hand`() {
+        val once = ride(300) { 360 }.segmented(start + 120_000)
+        assertEquals(once.marks.size, once.segmented(start + 120_300).marks.size)
+        val twice = once.segmented(start + 240_000)
+        assertEquals(listOf(120L, 120L, 60L), twice.parts().map { it.seconds })
+        assertEquals(listOf(1_200, 1_200, 600), twice.parts().map { it.metres })
+        // Right after it began a segment gets a name, and later on that begins a new one.
+        assertEquals(listOf(Mark(start + 120_000, Effort.FAST)), once.marked(start + 130_000, Effort.FAST).marks)
+        assertEquals(2, once.marked(start + 200_000, Effort.FAST).marks.size)
+    }
+
+    @Test
     fun `new measurements survive being stored`() {
         val workout = ride(10) { 200 + it }.copy(
             power = listOf(Reading(start + 1_000, 150)), oxygen = listOf(Reading(start + 2_000, 97)), steps = 12,
-            marks = listOf(Mark(start + 3_000, Effort.FAST), Mark(start + 7_000, Effort.EASY, true)), rallies = "1121", felt = 3,
+            marks = listOf(Mark(start + 3_000, Effort.FAST), Mark(start + 7_000, Effort.EASY, true), Mark(start + 8_000, null)), plan = "Tempo", rallies = "1121", felt = 3,
             sets = listOf(LiftSet(start + 4_000, "Squat, \"diep\"", 8, 62.5)),
         )
         assertEquals(workout, workoutFromJson(workout.toJson()))

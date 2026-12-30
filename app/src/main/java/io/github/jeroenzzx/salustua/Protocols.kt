@@ -48,6 +48,9 @@ object Band {
     /** The band stops by itself after 60 seconds without this. */
     val CONTINUE = packet(LIVE_HEART_RATE, 0x03)
 
+    /** A message, for which the band vibrates once, shortly. It has no screen, so what it says does not matter. */
+    val BUZZ = packet(0x72, 0x01, 1, 1, 'S'.code)
+
     /** 16 bytes, the last one being the sum of the others. */
     fun packet(vararg contents: Int): ByteArray {
         require(contents.size <= 15)

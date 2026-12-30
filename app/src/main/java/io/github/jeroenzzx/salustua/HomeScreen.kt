@@ -140,9 +140,21 @@ private fun StartWorkout() {
         }
     }
 
+    val names = remember(sport) { settings.planNames(sport) }
+    var plan by remember(sport) {
+        val chosen = settings.chosenPlan(sport)
+        val today = if (sport == Sport.STRENGTH) context.app.workouts.all.value.firstOrNull { it.sport == sport && it.plan != null }?.plan else null
+        val usual = if (sport == Sport.STRENGTH) settings.routines.after(today)?.name else null
+        mutableStateOf((chosen ?: usual)?.takeIf { it in names })
+    }
+
     fun start(demo: Boolean = false) {
         Recorder.chosen = found.filter { it.device.address in chosen }.map { it.device }
         Recorder.missing = if (demo) emptySet() else chosen - Recorder.chosen.map { it.address }.toSet()
+        Recorder.planned = settings.plans.find { it.sport == sport && it.name == plan }
+        Recorder.routine = if (sport == Sport.STRENGTH) settings.routines.find { it.name == plan } else null
+        // Next time it is the turn of the day after this one.
+        if (Recorder.routine != null) settings.chosenPlan(sport, null)
         MeasureService.start(context, sport, demo)
     }
 
@@ -163,6 +175,18 @@ private fun StartWorkout() {
                     }
                 }
             } }
+        }
+        if (names.isNotEmpty()) {
+            Hairline()
+            Text(stringResource(R.string.with_plan), color = Fold.Quiet)
+            Loose {
+                (listOf(null) + names).forEach { name ->
+                    Chip(name ?: stringResource(R.string.no_plan), name == plan) {
+                        plan = name
+                        settings.chosenPlan(sport, name.orEmpty())
+                    }
+                }
+            }
         }
         if (refused) Text(stringResource(R.string.place_refused), color = MaterialTheme.colorScheme.error)
         PrimaryButton(

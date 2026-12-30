@@ -7,6 +7,7 @@ import androidx.health.connect.client.permission.HealthPermission
 import androidx.health.connect.client.records.CyclingPedalingCadenceRecord
 import androidx.health.connect.client.records.DistanceRecord
 import androidx.health.connect.client.records.ElevationGainedRecord
+import androidx.health.connect.client.records.ExerciseLap
 import androidx.health.connect.client.records.ExerciseRoute
 import androidx.health.connect.client.records.ExerciseSegment
 import androidx.health.connect.client.records.ExerciseSessionRecord
@@ -124,6 +125,12 @@ class HealthStore(private val context: Context, private val workouts: WorkoutSto
                     ExerciseSegment(
                         Instant.ofEpochMilli(it.from), Instant.ofEpochMilli(it.to),
                         ExerciseSegment.EXERCISE_SEGMENT_TYPE_PAUSE,
+                    )
+                },
+                laps = workout.parts().filter { it.to > it.from }.map { part ->
+                    ExerciseLap(
+                        Instant.ofEpochMilli(part.from), Instant.ofEpochMilli(part.to),
+                        part.metres?.takeIf { it > 0 && !workout.distanceIsGuess }?.let { Length.meters(it.toDouble()) },
                     )
                 },
                 exerciseRoute = workout.track.filter { it.at >= workout.start && it.at < workout.end }

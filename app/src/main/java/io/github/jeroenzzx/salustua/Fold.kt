@@ -382,7 +382,7 @@ object Icons {
     val Previous = lines("M19 5v14L8 12z", "M5 5v14")
     val Next = lines("M5 5v14l11-7z", "M19 5v14")
     val Bars = lines("M3 3v18h18", "M8 17v-3", "M13 17V5", "M18 17V9")
-    val Person = lines("M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2", "M8 7a4 4 0 1 0 8 0a4 4 0 1 0-8 0")
+    val List = lines("M9 6h12", "M9 12h12", "M9 18h12", "M3 6h2", "M3 12h2", "M3 18h2")
     val Sliders = lines("M21 5h-7M10 5H3M21 12h-9M8 12H3M21 19h-5M12 19H3M14 2v6M8 9v6M16 16v6")
 }
 

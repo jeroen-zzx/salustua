@@ -152,7 +152,7 @@ private fun show(meter: Meter, live: Live, soFar: Workout, now: Long, profile: P
         Meter.PHASE -> {
             val mark = workout.marks.lastOrNull()
             Shown(
-                mark?.let { stringResource(it.effort.title) } ?: "–",
+                mark?.let { workout.segmentTitle(it) } ?: "–",
                 note = mark?.let { durationText((soFar.movingUntil(soFar.end) - soFar.movingUntil(it.at)) / 1000) },
             )
         }
@@ -293,7 +293,10 @@ fun SmallBoard() {
             meters.chunked(2).forEach { pair ->
                 Row(Modifier.weight(1f).fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
                     pair.forEach { meter ->
-                        val left = current.timer?.takeIf { meter == Meter.PHASE }?.secondsLeft(current.moved(now))
+                        val left = current.plan?.takeIf { meter == Meter.PHASE }?.let { run ->
+                            run.secondsLeft(current.moved(now))?.let { durationText(it.toLong()) }
+                                ?: run.metresLeft(workout.metres ?: 0)?.let { distanceText(it) }
+                        }
                         val shown = show(meter, current, soFar, now, profile, limits[workout.sport])
                         Column(Modifier.weight(1f)) {
                             Text(
@@ -305,7 +308,7 @@ fun SmallBoard() {
                                 color = Fold.Quiet, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall,
                             )
                             BasicText(
-                                left?.let { durationText(it.toLong()) } ?: shown.value, Modifier.weight(1f), maxLines = 1, softWrap = false,
+                                left ?: shown.value, Modifier.weight(1f), maxLines = 1, softWrap = false,
                                 style = MaterialTheme.typography.displayLarge.copy(color = Fold.Sand),
                                 autoSize = TextAutoSize.StepBased(13.sp, 84.sp, 1.sp),
                             )

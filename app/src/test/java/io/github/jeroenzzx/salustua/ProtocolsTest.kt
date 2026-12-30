@@ -77,4 +77,10 @@ class ProtocolsTest {
         assertNull(meter.update(CyclingSensor.Crank(11, 1024), 2_000))
         assertEquals(0, meter.update(CyclingSensor.Crank(11, 1024), 4_500))
     }
+
+    /** As Gadgetbridge sends it: a text message of one part, and the sum of it all at the end. */
+    @Test
+    fun `the band vibrates for a message`() {
+        assertEquals("72010101530000000000000000000000c8".take(30) + "c8", Band.BUZZ.toHexString())
+    }
 }

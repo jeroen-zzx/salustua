@@ -62,7 +62,7 @@ fun HealthButton(done: Boolean, permissions: Set<String>, save: suspend () -> Un
 }
 
 @Composable
-fun ProfileScreen() = Page(stringResource(R.string.profile)) {
+fun ProfileSettings() {
     val context = LocalContext.current
     val resources = LocalResources.current
     val settings = context.app.settings

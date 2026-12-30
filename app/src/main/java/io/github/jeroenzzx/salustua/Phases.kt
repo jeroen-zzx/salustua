@@ -14,10 +14,13 @@ enum class Effort {
     }
 }
 
-/** [guessed] when it was not chosen by hand but came from the heart rate or the interval timer. */
-data class Mark(val at: Long, val effort: Effort, val guessed: Boolean = false)
+/**
+ * The start of a segment. [effort] is null for one without a name, and [guessed] when it was not chosen by hand but came from
+ * the heart rate or a plan.
+ */
+data class Mark(val at: Long, val effort: Effort?, val guessed: Boolean = false)
 
-/** A stretch between two marks. [effort] is null for what came before the first one. */
+/** A segment: the stretch between two marks. [effort] is null for one without a name. */
 data class Part(
     val effort: Effort?,
     val from: Long,
@@ -84,16 +87,25 @@ fun Workout.parts(): List<Part> {
 }
 
 /**
- * A mark, unless this is what it was already. Tapping twice within three seconds counts as a correction. Choosing by hand
- * what was [guessed] before confirms it.
+ * A segment of this kind, unless this is what it was already. Tapping twice within three seconds counts as a correction, and
+ * shortly after a segment without a name began, this names it. Choosing by hand what was [guessed] before confirms it.
  */
 fun Workout.marked(at: Long, effort: Effort, guessed: Boolean = false): Workout {
     val last = marks.lastOrNull()
     if (last?.effort == effort) {
         return if (last.guessed && !guessed) copy(marks = marks.dropLast(1) + last.copy(guessed = false)) else this
     }
+    if (last != null && last.effort == null && at - last.at < 15_000) {
+        return copy(marks = marks.dropLast(1) + Mark(last.at, effort, guessed))
+    }
     val kept = if (last != null && at - last.at < 3_000) marks.dropLast(1) else marks
     return copy(marks = if (kept.lastOrNull()?.effort == effort) kept else kept + Mark(at, effort, guessed))
+}
+
+/** A new segment, also when it is of the same kind. A key that bounces does not count twice. */
+fun Workout.segmented(at: Long, effort: Effort? = null, guessed: Boolean = false): Workout {
+    val bounced = marks.lastOrNull()?.let { at - it.at < 700 } == true
+    return copy(marks = (if (bounced) marks.dropLast(1) else marks) + Mark(at, effort, guessed))
 }
 
 /** The same workout with [effort] for the part that starts at [from]. */
@@ -101,12 +113,15 @@ fun Workout.withEffort(from: Long, effort: Effort): Workout =
     copy(marks = (marks.filter { it.at != from } + Mark(from, effort)).sortedBy { it.at })
 
 /** What the heart rate of the last forty seconds suggests, or null when that is what it is already or not clear. */
-fun Workout.suggestion(now: Long, limits: Limits): Effort? {
-    val recent = heartRate.takeLast(120).filter { it.at > now - 40_000 }
+fun Workout.suggestion(at: Long, limits: Limits): Effort? {
+    val recent = heartRate.takeLast(120).filter { it.at > at - 40_000 }
     if (recent.size < 5 || recent.last().at - recent.first().at < 25_000) return null
     val (effort, count) = recent.groupingBy { limits.effort(it.value) }.eachCount().maxBy { it.value }
     if (count < 0.8 * recent.size) return null
-    return when (marks.lastOrNull()?.effort) {
+    val now = marks.lastOrNull()
+    // Whoever keeps segments by hand is not to be interrupted.
+    if (now != null && now.effort == null) return null
+    return when (now?.effort) {
         effort, Effort.COOLDOWN -> null
         // Both are easy.
         Effort.WARMUP, Effort.RECOVERY -> effort.takeIf { it != Effort.EASY }

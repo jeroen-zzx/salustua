@@ -60,6 +60,8 @@ data class Workout(
     /** How hard it was, from 1, easy, to 4, all out. As answered afterwards. */
     val felt: Int? = null,
     val sets: List<LiftSet> = emptyList(),
+    /** Name of the plan or routine it followed. */
+    val plan: String? = null,
 ) {
     val id get() = start
     val seconds get() = ((end - start - pauses.sumOf { it.to - it.from }) / 1000).coerceAtLeast(0)
@@ -197,13 +199,14 @@ fun Workout.toJson(): String = JSONObject().apply {
     if (oxygen.isNotEmpty()) put("oxygen", oxygen.toJson(start))
     steps?.let { put("steps", it) }
     if (marks.isNotEmpty()) {
-        put("marks", JSONArray().also { json -> marks.forEach { json.put(it.at - start).put(it.effort.name) } })
+        put("marks", JSONArray().also { json -> marks.forEach { json.put(it.at - start).put(it.effort?.name.orEmpty()) } })
     }
     marks.filter { it.guessed }.takeIf { it.isNotEmpty() }?.let { guessed ->
         put("guessed", JSONArray().also { json -> guessed.forEach { json.put(it.at - start) } })
     }
     if (rallies.isNotEmpty()) put("rallies", rallies)
     felt?.let { put("felt", it) }
+    plan?.let { put("plan", it) }
     if (sets.isNotEmpty()) {
         put("sets", JSONArray().also { json ->
             sets.forEach { json.put(it.at - start).put(it.exercise).put(it.reps).put(it.kg) }
@@ -253,11 +256,12 @@ fun workoutFromJson(text: String): Workout {
         marks = json.optJSONArray("marks")?.let { marks ->
             (0 until marks.length() - 1 step 2).map {
                 val at = start + marks.getLong(it)
-                Mark(at, Effort.valueOf(marks.getString(it + 1)), at in guessed)
+                Mark(at, marks.getString(it + 1).takeIf { name -> name.isNotEmpty() }?.let(Effort::valueOf), at in guessed)
             }
         }.orEmpty(),
         rallies = json.optString("rallies"),
         felt = if (json.has("felt")) json.getInt("felt").coerceIn(1, 4) else null,
+        plan = if (json.has("plan")) json.getString("plan") else null,
         sets = json.optJSONArray("sets")?.let { sets ->
             (0 until sets.length() - 3 step 4).map {
                 LiftSet(start + sets.getLong(it), sets.getString(it + 1), sets.getInt(it + 2), sets.getDouble(it + 3))
@@ -267,7 +271,7 @@ fun workoutFromJson(text: String): Workout {
 }
 
 /**
- * The workout as a TCX file, which Strava takes at strava.com/upload/select. Marked phases become laps.
+ * The workout as a TCX file, which Strava takes at strava.com/upload/select. Segments become laps.
  * Without [guesses] an estimated distance stays out.
  */
 fun Workout.toTcx(guesses: Boolean): String = buildString {

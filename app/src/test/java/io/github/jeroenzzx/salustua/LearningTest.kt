@@ -119,36 +119,100 @@ class LearningTest {
         assertEquals(Heart(150, 172, false, 12), Heart.from(Heart(150, 172, false, 12).asText()))
         assertEquals(Heart(), Heart.from(Heart().asText()))
         assertEquals(Heart(), Heart.from("9999;x"))
-        assertEquals(Plan(0, 30, 15, 10, 3), Plan.from(Plan(0, 30, 15, 10, 3).asText()))
-        assertEquals(Plan(), Plan.from("a;b"))
-        val routines = listOf(Routine("Benen", listOf(Goal("Squat", 3, 8, 62.5))))
+        val plans = listOf(
+            Plan.intervals("A \"b\"", Sport.RUNNING),
+            Plan("C", Sport.BIKE, listOf(Block(listOf(Step(Effort.FAST, metres = 400), Step(Effort.EASY)), 3))),
+        )
+        assertEquals(plans, plansFrom(plans.asText()))
+        assertEquals(emptyList<Plan>(), plansFrom("{"))
+        assertEquals(Plan.intervals("X", Sport.BIKE, 0, 30, 15, 10, 3), Plan.fromOldTimer("X", Sport.BIKE, "0;30;15;10;3"))
+        assertNull(Plan.fromOldTimer("X", Sport.BIKE, "a;b"))
+        val routines = listOf(Routine("Benen", listOf(Goal("Squat", 3, 8, 62.5, 120, true), Goal("Row", 3, 8, 40.0)), "PPL"))
         assertEquals(routines, routinesFrom(routines.asText()))
         assertEquals(emptyList<Routine>(), routinesFrom("{"))
     }
 
+    /** A ride that goes on at 36 km/h, so ten metres a second. */
+    private fun live(plan: Plan, seconds: Int, pauses: List<Pause> = emptyList(), from: Live? = null): Live {
+        val speed = List(seconds + 1) { Reading(now + it * 1_000L, 360) }
+        val begun = from ?: Live(Workout(Sport.BIKE, now, now)).begun(plan, now)
+        return begun.copy(workout = begun.workout.copy(speed = speed, pauses = pauses))
+    }
+
     @Test
-    fun `the interval timer waits for nobody but a pause`() {
-        val timer = IntervalTimer(Plan(1, 30, 20, 2, 0), 5_000)
-        fun at(second: Int) = timer.step(5_000L + second * 1_000)?.let { it.effort to it.round }
-        assertEquals(Effort.WARMUP to 0, at(0))
-        assertEquals(Effort.FAST to 1, at(60))
-        assertEquals(Effort.EASY to 1, at(90))
-        assertEquals(Effort.FAST to 2, at(110))
-        assertNull(at(140))
-        assertEquals(140, timer.plan.seconds)
-        assertEquals(10, timer.secondsLeft(5_000L + 80_000))
+    fun `a plan goes by time, distance or the key`() {
+        val plan = Plan(
+            "A", Sport.BIKE,
+            listOf(Block(listOf(Step(Effort.WARMUP, 60))), Block(listOf(Step(Effort.FAST, metres = 400), Step(Effort.EASY)), 2)),
+        )
+        assertEquals(5, plan.turns.size)
+        fun at(live: Live, second: Int) = live(plan, second, from = live).keptUp(now + second * 1_000L)
+        var live = at(live(plan, 0), 59)
+        assertEquals(Effort.WARMUP, live.plan!!.turn!!.step.effort)
+        assertEquals(1, live.plan!!.secondsLeft(59_000))
+        live = at(live, 61)
+        assertEquals(Effort.FAST, live.plan!!.turn!!.step.effort)
+        live = at(live, 80)
+        assertEquals(Effort.FAST, live.plan!!.turn!!.step.effort)
+        live = at(live, 102)
+        assertEquals(Effort.EASY, live.plan!!.turn!!.step.effort)
+        live = at(live, 500)
+        assertEquals(Effort.EASY, live.plan!!.turn!!.step.effort)
+        live = live.nextSegment(now + 500_000)
+        assertEquals(Effort.FAST to 2, live.plan!!.turn!!.let { it.step.effort to it.round })
+        live = live.nextSegment(now + 510_000).nextSegment(now + 520_000)
+        assertNull(live.plan!!.turn)
+        assertEquals(
+            listOf(Effort.WARMUP, Effort.FAST, Effort.EASY, Effort.FAST, Effort.EASY, null), live.workout.marks.map { it.effort },
+        )
+        assertEquals("A", live.workout.plan)
+        assertEquals(8, live.nextSegment(now + 530_000).copy(plan = null).nextSegment(now + 540_000).workout.marks.size)
+    }
+
+    @Test
+    fun `a plan waits during a pause and being late does not add up`() {
+        val plan = Plan("A", Sport.BIKE, listOf(Block(listOf(Step(Effort.FAST, 30), Step(Effort.EASY, 30)), 3)))
+        val paused = live(plan, 0, listOf(Pause(now + 10_000, now + 60_000)))
+        assertEquals(Effort.FAST, paused.keptUp(now + 79_000).plan!!.turn!!.step.effort)
+        val late = paused.keptUp(now + 82_000)
+        assertEquals(Effort.EASY, late.plan!!.turn!!.step.effort)
+        assertEquals(30_000L, late.plan!!.from)
+        assertEquals(3, live(plan, 0).keptUp(now + 95_000).plan!!.at)
+        assertNull(live(plan, 0).keptUp(now + 200_000).plan!!.turn)
     }
 
     @Test
     fun `the next set of a routine`() {
         val routine = Routine("A", listOf(Goal("Squat", 2, 5, 80.0), Goal("Row", 1, 8, 50.0), Goal("Squat", 1, 10, 60.0)))
         fun done(vararg names: String) = names.map { LiftSet(0, it, 5, 1.0) }
-        assertEquals(80.0, routine.next(done("Squat"))!!.kg, 0.0)
-        assertEquals("Row", routine.next(done("Squat", "Squat"))!!.exercise)
-        assertEquals(60.0, routine.next(done("Squat", "Squat", "Row"))!!.kg, 0.0)
+        assertEquals(80.0, routine.next(done("Squat"))!!.goal.kg, 0.0)
+        assertEquals("Row", routine.next(done("Squat", "Squat"))!!.goal.exercise)
+        assertEquals(60.0, routine.next(done("Squat", "Squat", "Row"))!!.goal.kg, 0.0)
         assertNull(routine.next(done("Squat", "Squat", "Row", "Squat")))
         assertEquals(100.0, LiftSet(0, "Squat", 6, 83.3333).oneTime()!!, 0.01)
         assertNull(LiftSet(0, "Pull-up", 6, 0.0).oneTime())
+    }
+
+    @Test
+    fun `a superset goes back and forth and rests at the end`() {
+        val day = Routine("A", listOf(Goal("Bench", 3, 8, 60.0, 90, true), Goal("Row", 2, 8, 50.0, 60), Goal("Curl", 1, 12, 10.0)))
+        assertEquals(listOf("Bench", "Row", "Bench", "Row", "Bench", "Curl"), day.turns.map { it.goal.exercise })
+        fun done(count: Int) = day.turns.take(count).map { LiftSet(0, it.goal.exercise, 8, 1.0) }
+        // The last bench stands alone, so there is rest after it. After the very last set there is nothing to wait for.
+        assertEquals(listOf(0, 0, 60, 0, 60, 90, 0), (0..6).map { day.restAfter(done(it), 120) })
+        assertEquals("Curl", day.next(done(5))!!.goal.exercise)
+        assertEquals(120, day.restAfter(done(2) + LiftSet(0, "Plank", 1, 0.0), 120))
+    }
+
+    @Test
+    fun `the next day of a schedule`() {
+        fun day(name: String, program: String) = Routine(name, listOf(Goal("Squat", 1, 1, 0.0)), program)
+        val days = listOf(day("Push", "PPL"), day("Los", ""), day("Pull", "PPL"))
+        assertEquals("Pull", days.after("Push")!!.name)
+        assertEquals("Push", days.after("Pull")!!.name)
+        assertEquals("Los", days.after("Los")!!.name)
+        assertEquals("Push", days.after(null)!!.name)
+        assertNull(emptyList<Routine>().after("Push"))
     }
 
     @Test

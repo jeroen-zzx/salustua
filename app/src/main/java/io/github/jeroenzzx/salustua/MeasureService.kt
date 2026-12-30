@@ -28,8 +28,7 @@ class MeasureService : Service() {
     private var told: List<Any?> = emptyList()
     private var toldAt = 0L
     private val voice by lazy { Voice(this) }
-    private var step: Plan.Step? = null
-    private var timer: IntervalTimer? = null
+    private var plan: PlanRun? = null
     private var restedAfter = 0L
     private var still = false
     private var musicWaits = false
@@ -43,41 +42,50 @@ class MeasureService : Service() {
         }
     }
 
-    /** The interval timer, and the rest between two sets. */
+    /** The steps of a plan, and the rest between two sets. */
     private val keepTime = object : Runnable {
         override fun run() {
             handler.postDelayed(this, 250)
+            Recorder.keepUp()
             val live = Recorder.live.value?.takeIf { it.running } ?: return
             val now = System.currentTimeMillis()
             tell(live, now)
             holdMusic(live)
             val speaks = app.settings.speakTimer(live.workout.sport)
-            if (live.timer != timer) {
-                timer = live.timer
-                step = null
-            }
-            live.timer?.let { timer ->
-                val new = timer.step(live.moved(now))
-                if (new == step) return@let
-                step = new
-                voice.buzz()
-                if (new == null) {
-                    Recorder.timer(null)
-                    if (speaks) voice.say(getString(R.string.timer_done))
-                } else {
-                    Recorder.mark(new.effort, guessed = true)
-                    if (speaks) voice.say(getString(R.string.timer_says, getString(new.effort.title), spoken(new.to - new.from)))
+            if (live.plan != plan) {
+                plan = live.plan
+                live.plan?.let { run ->
+                    val step = run.turn?.step
+                    // Hard can be told from easy without looking.
+                    buzz(if (step == null) 3 else if (step.effort == Effort.FAST) 2 else 1)
+                    if (step == null) Recorder.plan(null)
+                    if (speaks) voice.say(if (step == null) getString(R.string.timer_done) else spoken(step))
                 }
             }
-            val last = live.workout.sets.lastOrNull()?.at ?: return
-            val rest = app.settings.restSeconds
-            if (rest > 0 && last > restedAfter && now - last >= rest * 1000L) {
-                restedAfter = last
-                voice.buzz()
-                if (speaks) voice.say(getString(R.string.rest_over))
+            val last = live.workout.sets.lastOrNull() ?: return
+            val usual = app.settings.restSeconds
+            val rest = live.routine?.restAfter(live.workout.sets, usual) ?: usual
+            if (rest > 0 && last.at > restedAfter && now - last.at >= rest * 1000L) {
+                restedAfter = last.at
+                val other = live.routine?.next(live.workout.sets)?.goal?.exercise?.takeIf { it != last.exercise }
+                buzz(if (other == null) 1 else 2)
+                if (speaks) voice.say(getString(R.string.rest_over) + other?.let { ". $it" }.orEmpty())
             }
         }
     }
+
+    /** On the phone, and a number of [times] on the band. */
+    private fun buzz(times: Int) {
+        voice.buzz()
+        if (app.settings.buzzBand) Recorder.buzzBand?.invoke(times)
+    }
+
+    private fun spoken(step: Step): String = listOfNotNull(
+        getString(step.effort.title),
+        step.seconds?.let(::spoken) ?: step.metres?.let {
+            if (it < 1000) getString(R.string.metres_spoken, it) else getString(R.string.kilometres_spoken, kilosText(it / 1000.0))
+        },
+    ).joinToString(", ")
 
     /** Not when a run pauses by itself: nobody wants silence at every traffic light. */
     private fun holdMusic(live: Live) {
@@ -96,7 +104,7 @@ class MeasureService : Service() {
 
     /** Brings the notification up to date: at once after a pause, and else every few seconds when something changed. */
     private fun tell(live: Live, now: Long) {
-        val news = listOf(live.pausedAt, live.freshHeartRate(now), live.workout.marks.lastOrNull()?.effort)
+        val news = listOf(live.pausedAt, live.freshHeartRate(now), live.workout.marks.lastOrNull())
         if (news == told || news[0] == told.firstOrNull() && now - toldAt in 0..2_000) return
         told = news
         toldAt = now
@@ -116,6 +124,7 @@ class MeasureService : Service() {
             when (intent.action) {
                 PAUSE -> if (Recorder.live.value?.pausedAt == null) Recorder.pause() else Recorder.resume()
                 STOP -> stop(this)
+                SEGMENT -> Recorder.segment()
             }
             // A button that was left over from a workout that is no longer there.
             if (links == null) stopSelf()
@@ -228,8 +237,9 @@ class MeasureService : Service() {
         val details = listOfNotNull(
             if (paused) getString(R.string.paused) + " " + durationText(moved / 1000) else null,
             live?.freshHeartRate(now)?.let { getString(R.string.bpm, it) },
-            live?.workout?.marks?.lastOrNull()?.let { getString(it.effort.title) },
+            live?.workout?.marks?.lastOrNull()?.effort?.let { getString(it.title) },
         ).joinToString(" · ")
+        val segment = button(SEGMENT, if (live?.plan != null) R.string.next_step else R.string.new_segment)
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_pulse)
             .setContentTitle(getString(sport?.title ?: R.string.notification))
@@ -244,6 +254,7 @@ class MeasureService : Service() {
             .setUsesChronometer(!paused)
             .addAction(button(PAUSE, if (paused) R.string.resume else R.string.pause))
             .addAction(button(STOP, R.string.stop))
+            .apply { if (sport?.phases == true && !paused) addAction(segment) }
             .build()
     }
 
@@ -252,6 +263,7 @@ class MeasureService : Service() {
         private const val DEMO = "demo"
         private const val SPORT = "sport"
         private const val PAUSE = "io.github.jeroenzzx.salustua.PAUSE"
+        private const val SEGMENT = "io.github.jeroenzzx.salustua.SEGMENT"
         private const val STOP = "io.github.jeroenzzx.salustua.STOP"
 
         private fun order(context: Context, action: String) = PendingIntent.getService(

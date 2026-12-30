@@ -18,7 +18,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardCapitalization
@@ -41,39 +43,77 @@ val Effort.title
 fun Loose(content: @Composable () -> Unit) =
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
 
-/** Phases by hand, with what the heart rate suggests, or by the interval timer. */
+/** The place of a mark among the segments, counting from one. */
+private fun Workout.number(mark: Mark) = marks.indexOf(mark) + if (marks.first().at > start) 2 else 1
+
 @Composable
-fun PhaseKeys(live: Live, now: Long) = Panel(stringResource(R.string.phase)) {
+fun Workout.segmentTitle(mark: Mark) = mark.effort?.let { stringResource(it.title) } ?: stringResource(R.string.segment, number(mark))
+
+/** For the next segment or step. It stays in sight, to be found without looking for it. */
+@Composable
+fun SegmentKey(live: Live, modifier: Modifier) {
+    val haptic = LocalHapticFeedback.current
+    SecondaryButton(stringResource(if (live.plan != null) R.string.next_step else R.string.new_segment), {
+        haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+        Recorder.segment()
+    }, modifier)
+}
+
+/** The segment of this moment, what kind it is for whoever wants that, or the step of a plan. */
+@Composable
+fun SegmentKeys(live: Live, soFar: Workout, now: Long) = Panel(stringResource(R.string.segments)) {
     val app = LocalContext.current.app
     val workout = live.workout
-    val chosen = workout.marks.lastOrNull()?.effort
     val limits by app.limits.collectAsStateWithLifecycle()
-    val plan = remember(workout.sport) { app.settings.plan(workout.sport) }
-
-    live.timer?.let { timer ->
-        val moved = live.moved(now)
-        val step = timer.step(moved) ?: return@let
+    val run = live.plan
+    val turn = run?.turn
+    if (turn != null) {
+        val covered = workout.metres ?: 0
+        val left = run.secondsLeft(live.moved(now))?.let { durationText(it.toLong()) }
+            ?: run.metresLeft(covered)?.let { distanceText(it) }
+            ?: durationText(((live.moved(now) - run.from) / 1000).coerceAtLeast(0))
+        Text("${run.plan.name} · ${stringResource(R.string.step_of, run.at + 1, run.plan.turns.size)}", color = Fold.Quiet)
         Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Column {
-                Text(stringResource(step.effort.title), style = MaterialTheme.typography.titleLarge)
-                val next = timer.plan.steps.getOrNull(timer.plan.steps.indexOf(step) + 1)
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(turn.step.effort.title), style = MaterialTheme.typography.titleLarge)
                 Text(
                     listOfNotNull(
-                        step.round.takeIf { it > 0 }?.let { stringResource(R.string.round_of, it, timer.plan.rounds) },
-                        next?.let { stringResource(R.string.then, stringResource(it.effort.title)) },
+                        turn.takeIf { it.rounds > 1 }?.let { stringResource(R.string.round_of, it.round, it.rounds) },
+                        run.next?.let { stringResource(R.string.then, stringResource(it.step.effort.title)) },
                     ).joinToString(" · "),
                     color = Fold.Quiet,
                 )
             }
-            Text(durationText(timer.secondsLeft(moved).toLong()), style = MaterialTheme.typography.displayLarge)
+            Text(left, style = MaterialTheme.typography.displayLarge, maxLines = 1)
+        }
+        QuietButton(stringResource(R.string.plan_stop), { Recorder.plan(null) })
+        return@Panel
+    }
+
+    val parts = remember(workout, soFar.end / 1000) { soFar.parts().ifEmpty { listOf(Part(null, soFar.start, soFar.end, soFar.seconds, soFar.metres, null)) } }
+    parts.lastOrNull()?.let { part ->
+        val mark = workout.marks.lastOrNull()
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(stringResource(R.string.segment, mark?.let(workout::number) ?: 1), style = MaterialTheme.typography.titleLarge)
+                val about = listOfNotNull(mark?.effort?.let { stringResource(it.title) }, part.metres?.takeIf { it > 0 }?.let { distanceText(it) })
+                if (about.isNotEmpty()) Text(about.joinToString(" · "), color = Fold.Quiet)
+            }
+            Text(durationText(part.seconds), style = MaterialTheme.typography.displayLarge, maxLines = 1)
         }
     }
-    Loose {
-        Effort.KEYS.forEach { effort -> Chip(stringResource(effort.title), effort == chosen) { Recorder.mark(effort) } }
-    }
-    if (live.timer != null) {
-        QuietButton(stringResource(R.string.timer_stop), { Recorder.timer(null) })
-        return@Panel
+    if (parts.size > 1) {
+        val last = parts[parts.lastIndex - 1]
+        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Text(
+                stringResource(
+                    R.string.last_segment,
+                    listOfNotNull(durationText(last.seconds), last.metres?.takeIf { it > 0 }?.let { distanceText(it) }).joinToString(" · "),
+                ),
+                Modifier.weight(1f), color = Fold.Quiet,
+            )
+            QuietButton(stringResource(R.string.undo_segment), Recorder::undoSegment)
+        }
     }
     limits[workout.sport]?.takeIf { live.pausedAt == null }?.let { workout.suggestion(now, it) }?.let { effort ->
         SecondaryButton(
@@ -81,10 +121,17 @@ fun PhaseKeys(live: Live, now: Long) = Panel(stringResource(R.string.phase)) {
             { Recorder.mark(effort, guessed = true) }, Modifier.fillMaxWidth(),
         )
     }
-    QuietButton(
-        stringResource(R.string.timer_start, plan.rounds, durationText(plan.work.toLong()), durationText(plan.rest.toLong())),
-        { Recorder.timer(plan) },
-    )
+    var kinds by rememberSaveable { mutableStateOf(false) }
+    if (kinds) {
+        Text(stringResource(R.string.kinds_note), color = Fold.Quiet, style = MaterialTheme.typography.bodySmall)
+        Loose { Effort.KEYS.forEach { effort -> Chip(stringResource(effort.title), effort == workout.marks.lastOrNull()?.effort) { Recorder.mark(effort) } } }
+        val plans = remember(workout.sport) { app.settings.plans.filter { it.sport == workout.sport } }
+        if (plans.isNotEmpty()) {
+            Text(stringResource(R.string.plan_start), color = Fold.Quiet, style = MaterialTheme.typography.bodySmall)
+            Loose { plans.forEach { Chip(it.name, false) { Recorder.plan(it) } } }
+        }
+    }
+    QuietButton(stringResource(if (kinds) R.string.fewer_choices else R.string.more_choices), { kinds = !kinds })
 }
 
 /** Whole numbers without a point. */
@@ -102,7 +149,7 @@ fun WordField(label: String, value: String, modifier: Modifier = Modifier, onCha
 
 /** A number to type, with keys to go a [step] down or up. */
 @Composable
-private fun Amount(label: String, value: String, step: Double, onChange: (String) -> Unit) =
+fun Amount(label: String, value: String, step: Double, onChange: (String) -> Unit) =
     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         fun move(by: Double) = onChange(kilosText(((value.number() ?: 0.0) + by).coerceAtLeast(0.0)))
         SmallKey("−", stringResource(R.string.less, label)) { move(-step) }
@@ -115,48 +162,58 @@ private fun Amount(label: String, value: String, step: Double, onChange: (String
 
 /** Sets of a strength workout, freely or along a routine. */
 @Composable
-fun LiftKeys(workout: Workout, now: Long) = Panel(stringResource(R.string.sets)) {
+fun LiftKeys(live: Live, now: Long) = Panel(live.routine?.name ?: stringResource(R.string.sets)) {
     val app = LocalContext.current.app
-    val routines = remember { app.settings.routines }
-    var name by rememberSaveable { mutableStateOf(app.settings.lastRoutine?.takeIf { last -> routines.any { it.name == last } }) }
-    val routine = routines.find { it.name == name }
-    val next = routine?.next(workout.sets)
+    val workout = live.workout
+    val routine = live.routine
+    val left = remember(routine, workout.sets) { routine?.left(workout.sets).orEmpty() }
+    val turn = left.firstOrNull()
+    val next = turn?.goal
     val last = workout.sets.lastOrNull()
     var exercise by rememberSaveable { mutableStateOf(last?.exercise.orEmpty()) }
     var reps by rememberSaveable { mutableStateOf(last?.reps?.toString() ?: "10") }
     var kg by rememberSaveable { mutableStateOf(last?.let { kilosText(it.kg) } ?: "0") }
-    LaunchedEffect(next) {
+    val earlier = remember(exercise) { app.workouts.all.value.lastSets(exercise.trim()) }
+    LaunchedEffect(turn) {
         if (next == null) return@LaunchedEffect
         // Within an exercise what was really lifted counts for more than the plan.
-        val same = workout.sets.lastOrNull()?.takeIf { it.exercise == next.exercise }
+        val same = workout.sets.lastOrNull { it.exercise == next.exercise }
         exercise = next.exercise
-        if (same == null) {
-            reps = next.reps.toString()
-            kg = kilosText(next.kg)
-        }
+        reps = (same?.reps ?: next.reps).toString()
+        kg = kilosText(same?.kg ?: next.kg.takeIf { it > 0 } ?: app.workouts.all.value.lastSets(next.exercise).lastOrNull()?.kg ?: 0.0)
     }
 
-    if (last != null) {
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Text(stringResource(R.string.rest))
-            Text(durationText(((now - last.at) / 1000).coerceAtLeast(0)), style = MaterialTheme.typography.headlineMedium)
-        }
+    if (turn != null) {
+        Text(turn.goal.exercise, style = MaterialTheme.typography.headlineMedium)
+        val after = left.drop(1).firstOrNull { it.goal.exercise != turn.goal.exercise }
+        Text(
+            listOfNotNull(
+                stringResource(R.string.set_of, turn.set, turn.goal.sets),
+                stringResource(R.string.superset).takeIf { routine!!.groups.any { group -> group.size > 1 && turn.goal in group } },
+                after?.let { stringResource(R.string.then, it.goal.exercise) },
+            ).joinToString(" · "),
+            color = Fold.Quiet,
+        )
+    } else if (routine != null) {
+        Text(stringResource(R.string.routine_done))
     }
-    if (routines.isNotEmpty()) {
-        Loose {
-            routines.forEach {
-                Chip(it.name, it.name == name) {
-                    name = if (name == it.name) null else it.name
-                    app.settings.lastRoutine = name
-                }
+    if (last != null && (routine == null || turn != null)) {
+        val gone = ((now - last.at) / 1000).coerceAtLeast(0)
+        val usual = app.settings.restSeconds
+        val rest = routine?.restAfter(workout.sets, usual) ?: usual
+        // Halfway a superset there is no rest, only the other exercise.
+        if (routine != null && rest == 0) {
+            Text(stringResource(R.string.straight_on), color = Fold.Quiet)
+        } else {
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Text(stringResource(if (rest in 1..gone) R.string.rest_over else R.string.rest))
+                Text(durationText(if (rest > gone) rest - gone else gone), style = MaterialTheme.typography.headlineMedium)
             }
         }
-        if (next != null) {
-            val done = workout.sets.count { it.exercise == next.exercise }
-            Text(stringResource(R.string.next_set, next.exercise, done + 1, next.sets), color = Fold.Quiet)
-        } else if (routine != null) {
-            Text(stringResource(R.string.routine_done), color = Fold.Quiet)
-        }
+    }
+    if (routine == null && workout.sets.isEmpty()) {
+        val routines = remember { app.settings.routines }
+        if (routines.isNotEmpty()) Loose { routines.forEach { Chip(it.name, false) { Recorder.routine(it) } } }
     }
     val usual = stringArrayResource(R.array.exercises)
     val known = remember {
@@ -164,6 +221,9 @@ fun LiftKeys(workout: Workout, now: Long) = Panel(stringResource(R.string.sets))
     }
     if (next == null) Loose { known.forEach { Chip(it, it == exercise) { exercise = it } } }
     WordField(stringResource(R.string.exercise), exercise) { exercise = it }
+    if (earlier.isNotEmpty()) {
+        Text(stringResource(R.string.last_time, earlier.map { setText(it.reps, it.kg) }.joinToString(" · ")), color = Fold.Quiet)
+    }
     Amount(stringResource(R.string.reps), reps, 1.0) { reps = it }
     Amount(stringResource(R.string.kilos), kg, 2.5) { kg = it }
     val count = reps.trim().toIntOrNull()?.takeIf { it in 1..999 }
@@ -179,6 +239,17 @@ fun LiftKeys(workout: Workout, now: Long) = Panel(stringResource(R.string.sets))
         Hairline()
         SetRows(workout.sets)
         QuietButton(stringResource(R.string.undo_set), Recorder::undoSet)
+    }
+    if (routine != null) {
+        Hairline()
+        val open = left.groupingBy { it.goal }.eachCount()
+        routine.goals.forEach { goal ->
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                Text(goal.exercise, color = if (goal in open) Fold.Sand else Fold.Quiet)
+                Text("${(goal.sets - (open[goal] ?: 0)).coerceAtLeast(0)} / ${goal.sets}", color = Fold.Quiet)
+            }
+        }
+        QuietButton(stringResource(R.string.routine_stop), { Recorder.routine(null) })
     }
 }
 

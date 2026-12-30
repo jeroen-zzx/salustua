@@ -99,6 +99,8 @@ fun RecordingScreen(live: Live, scroll: ScrollState = rememberScrollState()) = P
         val context = LocalContext.current
         val paused = live.pausedAt != null
         val large = Modifier.weight(1f).heightIn(min = 60.dp)
+        // Pausing by mistake does less harm than stopping, so that is the key next to it.
+        if (live.workout.sport.phases && !paused) SegmentKey(live, large)
         SecondaryButton(
             stringResource(if (paused) R.string.resume else R.string.pause),
             { if (paused) Recorder.resume() else Recorder.pause() }, large,
@@ -131,6 +133,14 @@ fun RecordingScreen(live: Live, scroll: ScrollState = rememberScrollState()) = P
         settings.saveMeters(workout.sport, wide, new)
     }
 
+    // Whoever trains by a plan looks for what to do before anything else.
+    val steered = live.plan != null || live.routine != null
+    @Composable
+    fun keys() {
+        if (workout.sport.phases) SegmentKeys(live, soFar, now)
+        if (workout.sport == Sport.STRENGTH) LiftKeys(live, now)
+    }
+    if (steered) keys()
     MeterBoard(live, soFar, now, tiles, edit, ::arrange)
     if (edit) {
         SpareMeters(workout.sport, tiles, ::arrange) {
@@ -138,8 +148,7 @@ fun RecordingScreen(live: Live, scroll: ScrollState = rememberScrollState()) = P
             tiles = settings.meters(workout.sport, wide)
         }
     }
-    if (workout.sport.phases) PhaseKeys(live, now)
-    if (workout.sport == Sport.STRENGTH) LiftKeys(workout, now)
+    if (!steered) keys()
     if (workout.sport.racket) ScoreKeys(workout, workout.sport == Sport.PADEL && settings.goldenPoint)
     if (settings.musicKeys) MusicKeys(workout.sport)
     val scope = rememberCoroutineScope()
@@ -151,6 +160,7 @@ fun RecordingScreen(live: Live, scroll: ScrollState = rememberScrollState()) = P
             if (Recorder.measureOxygen != null && !live.oxygenBusy) {
                 QuietButton(stringResource(R.string.measure_oxygen), { Recorder.measureOxygen?.invoke() })
             }
+            if (Recorder.buzzBand != null) QuietButton(stringResource(R.string.try_band), { Recorder.buzzBand?.invoke(2) })
         }
         if (workout.sport.gps) {
             Text(
@@ -282,7 +292,7 @@ fun WorkoutScreen(workout: Workout, onBack: () -> Unit) = Page(stringResource(wo
     val splits = remember(workout) { workout.splits() }
     if (workout.track.size > 1) Panel(stringResource(R.string.route)) { RouteMap(workout.track, workout.pauses) }
     Panel {
-        Text(dateText(workout.start), color = Fold.Quiet)
+        Text(listOfNotNull(dateText(workout.start), workout.plan).joinToString(" · "), color = Fold.Quiet)
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             workout.metres?.takeIf { workout.rowing == null && it > 0 }?.let {
                 val far = distanceText(it)
@@ -421,13 +431,13 @@ private fun PartsPanel(workout: Workout, limits: Limits?, onChange: (Workout) ->
     val parts = remember(workout) { workout.parts() }
     if (parts.isEmpty()) {
         val found = remember(workout, limits) { limits?.let(workout::suggestedMarks).orEmpty() }
-        if (found.isNotEmpty()) Panel(stringResource(R.string.phases)) {
+        if (found.isNotEmpty()) Panel(stringResource(R.string.segments)) {
             SecondaryButton(stringResource(R.string.suggest_phases), { onChange(workout.copy(marks = found)) })
         }
         return
     }
     var edit by rememberSaveable { mutableStateOf(false) }
-    Panel(stringResource(R.string.phases)) {
+    Panel(stringResource(R.string.segments)) {
         PartLines(parts, workout.sport, edit) { part, effort -> onChange(workout.withEffort(part.from, effort)) }
         if (edit) Text(stringResource(R.string.phases_note), color = Fold.Quiet, style = MaterialTheme.typography.bodySmall)
         QuietButton(stringResource(if (edit) R.string.done_editing else R.string.change_phases), { edit = !edit })
@@ -452,7 +462,7 @@ private fun PartLines(parts: List<Part>, sport: Sport, edit: Boolean, onChange: 
     parts.forEachIndexed { index, part ->
         if (index > 0) Hairline()
         line(
-            part.effort?.let { stringResource(it.title) } ?: stringResource(R.string.no_phase),
+            part.effort?.let { "${index + 1} · ${stringResource(it.title)}" } ?: stringResource(R.string.segment, index + 1),
             part.seconds, part.metres, part.heartRate,
         )
         if (edit) Loose { Effort.KEYS.forEach { Chip(stringResource(it.title), it == part.effort) { onChange(part, it) } } }

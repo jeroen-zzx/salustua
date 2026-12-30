@@ -36,7 +36,9 @@ data class Live(
     val links: Map<String, LinkState> = emptyMap(),
     /** How many of the chosen sensors were not found yet. */
     val lookingFor: Int = 0,
-    val timer: IntervalTimer? = null,
+    val plan: PlanRun? = null,
+    /** The exercises of a strength workout. */
+    val routine: Routine? = null,
 ) {
     /** As it would be when it ended at this moment. */
     fun until(now: Long) = if (!running) {
@@ -69,6 +71,13 @@ object Recorder {
     /** Starts a measurement of oxygen, as long as a band is connected. */
     var measureOxygen: (() -> Unit)? = null
 
+    /** What to follow from the start. */
+    var planned: Plan? = null
+    var routine: Routine? = null
+
+    /** Makes a connected band vibrate a number of times. */
+    var buzzBand: ((Int) -> Unit)? = null
+
     private var profile = Profile()
     private var logFile: File? = null
 
@@ -83,7 +92,10 @@ object Recorder {
         logFile = File(folder, "salustua-$name.txt")
         profile = context.app.settings.profile.value
         val now = System.currentTimeMillis()
-        state.value = Live(Workout(sport, now, now))
+        val live = Live(Workout(sport, now, now, plan = routine?.name), routine = routine)
+        state.value = planned?.let { live.begun(it, now) } ?: live
+        planned = null
+        routine = null
         log("Salustua ${BuildConfig.VERSION_NAME}, ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, $sport")
         saveDraft(context)
     }
@@ -174,9 +186,22 @@ object Recorder {
         if (it?.running == true) it.copy(workout = it.workout.marked(now(), effort, guessed)) else it
     }
 
-    /** Starts the interval timer, or stops it without a [plan]. */
-    fun timer(plan: Plan?) = state.update { live ->
-        if (live?.running == true) live.copy(timer = plan?.let { IntervalTimer(it, live.moved(now())) }) else live
+    fun segment() = state.update { if (it?.running == true) it.nextSegment(now()) else it }
+
+    /** Takes back the last segment that was begun by hand. */
+    fun undoSegment() = state.update {
+        if (it?.running == true && it.plan == null) it.copy(workout = it.workout.copy(marks = it.workout.marks.dropLast(1))) else it
+    }
+
+    /** Follows a [plan] from now on, or stops doing so without one. */
+    fun plan(plan: Plan?) = state.update { live ->
+        if (live?.running != true) live else if (plan == null) live.copy(plan = null) else live.begun(plan, now())
+    }
+
+    fun keepUp() = state.update { if (it?.running == true) it.keptUp(now()) else it }
+
+    fun routine(routine: Routine?) = state.update {
+        if (it?.running == true) it.copy(routine = routine, workout = it.workout.copy(plan = routine?.name)) else it
     }
 
     fun lifted(exercise: String, reps: Int, kg: Double) = state.update {

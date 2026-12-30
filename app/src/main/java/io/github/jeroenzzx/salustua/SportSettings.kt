@@ -1,17 +1,14 @@
 package io.github.jeroenzzx.salustua
 
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -22,7 +19,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 fun SportSettings(sport: Sport) {
     val settings = LocalContext.current.app.settings
     HeartSettings(sport)
-    if (sport.phases) PlanSettings(sport)
+    if (sport.phases) Panel(stringResource(R.string.at_change)) { ChangeFlags(sport) }
     if (sport.gps) Panel(stringResource(R.string.outside)) {
         Flag(R.string.auto_pause, settings.autoPause(sport)) { settings.autoPause(sport, it) }
         Hairline()
@@ -61,9 +58,8 @@ fun SportSettings(sport: Sport) {
                     rest = it * 15
                     settings.restSeconds = rest
                 }
-                Flag(R.string.speak_timer, settings.speakTimer(sport)) { settings.speakTimer(sport, it) }
+                ChangeFlags(sport)
             }
-            Routines()
         }
         else -> Unit
     }
@@ -145,94 +141,11 @@ private fun HeartSettings(sport: Sport) = Panel(stringResource(R.string.heart_ra
     }
 }
 
+/** How the start of a new step, or the end of the rest, makes itself known besides by vibrating. */
 @Composable
-private fun PlanSettings(sport: Sport) = Panel(stringResource(R.string.timer)) {
+private fun ChangeFlags(sport: Sport) {
     val settings = LocalContext.current.app.settings
-    var plan by remember { mutableStateOf(settings.plan(sport)) }
-    fun change(new: Plan) {
-        plan = new
-        settings.save(sport, new)
-    }
-    fun time(seconds: Int) = durationText(seconds.toLong())
-    Text(stringResource(R.string.timer_note, time(plan.seconds)), color = Fold.Quiet)
-    Rail(stringResource(R.string.effort_warmup), plan.warmup.coerceAtMost(20), 0..20, time(plan.warmup * 60)) { change(plan.copy(warmup = it)) }
-    Rail(stringResource(R.string.effort_fast), (plan.work / 15).coerceIn(1, 40), 1..40, time(plan.work)) { change(plan.copy(work = it * 15)) }
-    Rail(stringResource(R.string.effort_easy), (plan.rest / 15).coerceIn(0, 40), 0..40, time(plan.rest)) { change(plan.copy(rest = it * 15)) }
-    Rail(stringResource(R.string.rounds), plan.rounds.coerceAtMost(30), 1..30, "${plan.rounds}") { change(plan.copy(rounds = it)) }
-    Rail(stringResource(R.string.effort_cooldown), plan.cooldown.coerceAtMost(20), 0..20, time(plan.cooldown * 60)) { change(plan.copy(cooldown = it)) }
-    Hairline()
     Flag(R.string.speak_timer, settings.speakTimer(sport)) { settings.speakTimer(sport, it) }
+    Hairline()
+    Flag(R.string.buzz_band, settings.buzzBand, R.string.buzz_band_note) { settings.buzzBand = it }
 }
-
-/** Texts as typed: the name, and per exercise its name, sets, times and kilos. Lists of text survive folding the phone. */
-@Composable
-private fun Routines() {
-    val settings = LocalContext.current.app.settings
-    var routines by remember { mutableStateOf(settings.routines) }
-    // -1 for none, or else the place in the list, with the one after the last for a new one.
-    var open by rememberSaveable { mutableIntStateOf(-1) }
-    var name by rememberSaveable { mutableStateOf("") }
-    var goals by rememberSaveable { mutableStateOf(listOf<List<String>>()) }
-
-    fun edit(index: Int) {
-        val routine = routines.getOrNull(index)
-        name = routine?.name.orEmpty()
-        goals = routine?.goals?.map { listOf(it.exercise, "${it.sets}", "${it.reps}", kilosText(it.kg)) } ?: listOf(EMPTY)
-        open = index
-    }
-
-    fun keep(new: List<Routine>) {
-        routines = new
-        settings.routines = new
-        open = -1
-    }
-
-    if (open < 0) {
-        Panel(stringResource(R.string.routines)) {
-            Text(stringResource(R.string.routines_note), color = Fold.Quiet)
-            routines.forEachIndexed { index, routine ->
-                Hairline()
-                Text(routine.name, style = MaterialTheme.typography.titleMedium)
-                routine.goals.forEach { Text("${it.exercise}: ${it.sets} × ${if (it.kg > 0) setText(it.reps, it.kg) else it.reps.toString()}", color = Fold.Quiet) }
-                QuietButton(stringResource(R.string.change), { edit(index) })
-            }
-            SecondaryButton(stringResource(R.string.new_routine), { edit(routines.size) })
-        }
-        return
-    }
-    Panel(stringResource(R.string.routines)) {
-        WordField(stringResource(R.string.routine_name), name) { name = it }
-        goals.forEachIndexed { index, goal ->
-            key(index) {
-                fun put(at: Int, text: String) {
-                    goals = goals.mapIndexed { i, old -> if (i == index) old.mapIndexed { j, part -> if (j == at) text else part } else old }
-                }
-                Hairline()
-                WordField(stringResource(R.string.exercise), goal[0]) { put(0, it) }
-                NumberField(stringResource(R.string.sets), goal[1]) { put(1, it) }
-                NumberField(stringResource(R.string.reps), goal[2]) { put(2, it) }
-                NumberField(stringResource(R.string.kilos), goal[3]) { put(3, it) }
-                if (goals.size > 1) QuietButton(stringResource(R.string.remove), { goals = goals.filterIndexed { i, _ -> i != index } })
-            }
-        }
-        QuietButton(stringResource(R.string.add_exercise), { goals = goals + listOf(EMPTY) })
-    }
-    val read = goals.map { (exercise, sets, reps, kg) ->
-        Goal(
-            exercise.trim().ifEmpty { return@map null }, sets.trim().toIntOrNull()?.takeIf { it in 1..20 } ?: return@map null,
-            reps.trim().toIntOrNull()?.takeIf { it in 1..999 } ?: return@map null,
-            (if (kg.isBlank()) 0.0 else kg.number())?.takeIf { it in 0.0..999.0 } ?: return@map null,
-        )
-    }
-    val taken = routines.withIndex().any { it.index != open && it.value.name == name.trim() }
-    val fits = name.isNotBlank() && !taken && null !in read
-    PrimaryButton(stringResource(R.string.save), {
-        val routine = Routine(name.trim(), read.filterNotNull())
-        keep(if (open < routines.size) routines.mapIndexed { i, old -> if (i == open) routine else old } else routines + routine)
-    }, Modifier.fillMaxWidth(), enabled = fits)
-    if (!fits) Panel { Text(stringResource(if (taken) R.string.routine_taken else R.string.routine_wrong), color = Fold.Quiet) }
-    if (open < routines.size) SecondaryButton(stringResource(R.string.delete), { keep(routines.filterIndexed { i, _ -> i != open }) })
-    SecondaryButton(stringResource(R.string.cancel), { open = -1 })
-}
-
-private val EMPTY = listOf("", "3", "10", "0")
