@@ -235,6 +235,7 @@
     <string name="look_edge">Lichtrand</string>
     <string name="look_strip">Lijst</string>
     <string name="look_power">Blijf bewegen bij energiebesparing</string>
+    <string name="look_share">Zelfde uiterlijk in FotoSlide, Salustua en Luxaeris</string>
     <string name="look_reset">Terug naar standaard</string>
     <string name="look_percent">%1$d%%</string>
     <string name="effort_steady">Middel</string>

@@ -236,6 +236,7 @@
     <string name="look_edge">Lit edge</string>
     <string name="look_strip">Strip</string>
     <string name="look_power">Keep moving while saving power</string>
+    <string name="look_share">Same look in FotoSlide, Salustua and Luxaeris</string>
     <string name="look_reset">Back to the standard</string>
     <string name="look_percent">%1$d%%</string>
     <string name="effort_steady">Middle</string>
