@@ -204,8 +204,8 @@ object Recorder {
         if (it?.running == true) it.copy(routine = routine, workout = it.workout.copy(plan = routine?.name)) else it
     }
 
-    fun lifted(exercise: String, reps: Int, kg: Double) = state.update {
-        if (it?.running == true) it.copy(workout = it.workout.copy(sets = it.workout.sets + LiftSet(now(), exercise, reps, kg))) else it
+    fun lifted(exercise: String, reps: Int, kg: Double, warmup: Boolean = false) = state.update {
+        if (it?.running == true) it.copy(workout = it.workout.copy(sets = it.workout.sets + LiftSet(now(), exercise, reps, kg, warmup))) else it
     }
 
     fun undoSet() = state.update { it?.copy(workout = it.workout.copy(sets = it.workout.sets.dropLast(1))) }

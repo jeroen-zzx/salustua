@@ -1,5 +1,6 @@
 package io.github.jeroenzzx.salustua
 
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -170,14 +171,15 @@ fun LiftKeys(live: Live, now: Long) = Panel(live.routine?.name ?: stringResource
     val turn = left.firstOrNull()
     val next = turn?.goal
     val last = workout.sets.lastOrNull()
+    val lastReal = workout.sets.lastOrNull { !it.warmup }
     var exercise by rememberSaveable { mutableStateOf(last?.exercise.orEmpty()) }
-    var reps by rememberSaveable { mutableStateOf(last?.reps?.toString() ?: "10") }
-    var kg by rememberSaveable { mutableStateOf(last?.let { kilosText(it.kg) } ?: "0") }
+    var reps by rememberSaveable { mutableStateOf(lastReal?.reps?.toString() ?: "10") }
+    var kg by rememberSaveable { mutableStateOf(lastReal?.let { kilosText(it.kg) } ?: "0") }
     val earlier = remember(exercise) { app.workouts.all.value.lastSets(exercise.trim()) }
     LaunchedEffect(turn) {
         if (next == null) return@LaunchedEffect
         // Within an exercise what was really lifted counts for more than the plan.
-        val same = workout.sets.lastOrNull { it.exercise == next.exercise }
+        val same = workout.sets.lastOrNull { it.exercise == next.exercise && !it.warmup }
         exercise = next.exercise
         reps = (same?.reps ?: next.reps).toString()
         kg = kilosText(same?.kg ?: next.kg.takeIf { it > 0 } ?: app.workouts.all.value.lastSets(next.exercise).lastOrNull()?.kg ?: 0.0)
@@ -200,9 +202,9 @@ fun LiftKeys(live: Live, now: Long) = Panel(live.routine?.name ?: stringResource
     if (last != null && (routine == null || turn != null)) {
         val gone = ((now - last.at) / 1000).coerceAtLeast(0)
         val usual = app.settings.restSeconds
-        val rest = routine?.restAfter(workout.sets, usual) ?: usual
+        val rest = if (last.warmup) 0 else routine?.restAfter(workout.sets, usual) ?: usual
         // Halfway a superset there is no rest, only the other exercise.
-        if (routine != null && rest == 0) {
+        if (routine != null && rest == 0 && !last.warmup) {
             Text(stringResource(R.string.straight_on), color = Fold.Quiet)
         } else {
             Row(Modifier.fillMaxWidth().together(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
@@ -219,7 +221,13 @@ fun LiftKeys(live: Live, now: Long) = Panel(live.routine?.name ?: stringResource
     val known = remember {
         (app.workouts.all.value.take(50).flatMap { it.sets.asReversed() }.map { it.exercise } + usual).distinct().take(8)
     }
-    if (next == null) Loose { known.forEach { Chip(it, it == exercise) { exercise = it } } }
+    if (next == null) Loose { known.forEach { Chip(it, it == exercise) {
+        exercise = it
+        (workout.sets.lastOrNull { set -> set.exercise == it && !set.warmup } ?: app.workouts.all.value.lastSets(it).lastOrNull())?.let { set ->
+            reps = "${set.reps}"
+            kg = kilosText(set.kg)
+        }
+    } } }
     WordField(stringResource(R.string.exercise), exercise) { exercise = it }
     if (earlier.isNotEmpty()) {
         Text(stringResource(R.string.last_time, earlier.map { setText(it.reps, it.kg) }.joinToString(" · ")), color = Fold.Quiet)
@@ -228,6 +236,7 @@ fun LiftKeys(live: Live, now: Long) = Panel(live.routine?.name ?: stringResource
     Amount(stringResource(R.string.kilos), kg, 2.5) { kg = it }
     val count = reps.trim().toIntOrNull()?.takeIf { it in 1..999 }
     val weight = if (kg.isBlank()) 0.0 else kg.number()?.takeIf { it in 0.0..999.0 }
+    if (exercise.isNotBlank() && weight != null && weight > 0) LoadHelp(exercise.trim(), weight, workout.sets)
     SecondaryButton(
         stringResource(R.string.set_done),
         { if (count != null && weight != null && exercise.isNotBlank()) Recorder.lifted(exercise.trim(), count, weight) },
@@ -253,13 +262,76 @@ fun LiftKeys(live: Live, now: Long) = Panel(live.routine?.name ?: stringResource
     }
 }
 
+/** The plates for a barbell, and light sets to begin with. */
+@Composable
+private fun LoadHelp(exercise: String, kg: Double, sets: List<LiftSet>) {
+    val settings = LocalContext.current.app.settings
+    // The first five of the usual exercises go with one.
+    val usual = stringArrayResource(R.array.exercises).take(5)
+    var withBar by remember(exercise) { mutableStateOf(settings.withBar(exercise) ?: (exercise in usual)) }
+    val barbell = remember { settings.barbell }
+    if (withBar) {
+        val load = remember(kg) { barbell.load(kg) }
+        Text(
+            when {
+                load == null -> stringResource(R.string.under_bar, weightText(barbell.bar))
+                load.side.isEmpty() && load.kg == kg -> stringResource(R.string.just_bar, weightText(barbell.bar))
+                else -> stringResource(R.string.per_side, load.side.joinToString(" + ", transform = ::weightText).ifEmpty { "–" }, weightText(barbell.bar)) +
+                    if (load.kg < kg) ". " + stringResource(R.string.plates_short, weightText(load.kg)) else ""
+            },
+        )
+    }
+    var open by rememberSaveable(exercise) { mutableStateOf(false) }
+    if (open) {
+        ToggleRow(stringResource(R.string.with_bar), withBar) {
+            withBar = it
+            settings.withBar(exercise, it)
+        }
+        val warmups = remember(kg, withBar) { warmups(kg, barbell.takeIf { withBar }) }
+        if (warmups.isEmpty()) Text(stringResource(R.string.no_warmups), color = Fold.Quiet)
+        val done = sets.filter { it.exercise == exercise && it.warmup }
+        warmups.forEach { (reps, light) ->
+            val ready = done.any { it.kg == light }
+            Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(setText(reps, light), color = if (ready) Fold.Quiet else Fold.Sand)
+                    val side = if (withBar) barbell.load(light)?.side.orEmpty() else emptyList()
+                    if (side.isNotEmpty()) {
+                        Text(
+                            stringResource(R.string.per_side_short, side.joinToString(" + ", transform = ::weightText)),
+                            color = Fold.Quiet, style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+                if (ready) Text(stringResource(R.string.warmup_ready), color = Fold.Quiet)
+                else QuietButton(stringResource(R.string.warmup_done), { Recorder.lifted(exercise, reps, light, warmup = true) })
+            }
+        }
+    }
+    QuietButton(stringResource(if (open) R.string.fewer_choices else R.string.warmups), { open = !open })
+}
+
+/** Up to two decimals, since the smallest plates have those. */
+fun weightText(kg: Double): String = when {
+    kg % 1.0 == 0.0 -> "%.0f".format(kg)
+    kg * 10 % 1.0 == 0.0 -> "%.1f".format(kg)
+    else -> "%.2f".format(kg)
+}
+
 /** The sets per exercise, in the order they were first done. */
 @Composable
 fun SetRows(sets: List<LiftSet>) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
     sets.groupBy { it.exercise }.forEach { (exercise, own) ->
         Column {
             Text(exercise, style = MaterialTheme.typography.titleMedium)
-            Text(own.map { setText(it.reps, it.kg) }.joinToString(" · "), color = Fold.Quiet)
+            val (light, real) = own.partition { it.warmup }
+            if (light.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.warmups_were, light.map { setText(it.reps, it.kg) }.joinToString(" · ")),
+                    color = Fold.Quiet, style = MaterialTheme.typography.bodySmall,
+                )
+            }
+            if (real.isNotEmpty()) Text(real.map { setText(it.reps, it.kg) }.joinToString(" · "), color = Fold.Quiet)
         }
     }
 }

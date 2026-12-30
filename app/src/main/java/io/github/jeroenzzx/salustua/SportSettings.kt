@@ -21,6 +21,7 @@ fun SportSettings(sport: Sport) {
     val settings = LocalContext.current.app.settings
     HeartSettings(sport)
     if (sport != Sport.STRENGTH) GuardSettings(sport)
+    if (sport.hasPace) PaceSettings(sport)
     if (sport.phases) Panel(stringResource(R.string.at_change)) { ChangeFlags(sport) }
     if (sport.gps) Panel(stringResource(R.string.outside)) {
         Flag(R.string.auto_pause, settings.autoPause(sport)) { settings.autoPause(sport, it) }
@@ -61,6 +62,7 @@ fun SportSettings(sport: Sport) {
                 }
                 ChangeFlags(sport)
             }
+            BarbellSettings()
         }
         else -> Unit
     }
@@ -141,6 +143,57 @@ private fun GuardSettings(sport: Sport) = Panel(stringResource(R.string.guard)) 
         }
         Rail(stringResource(R.string.guard_high), guard.high.takeIf { it > 0 } ?: range.last, range, if (guard.high > 0) "${guard.high}" else none) {
             change(guard.copy(high = if (it == range.last) 0 else it.coerceAtLeast(maxOf(guard.low + 5, GUARD_LOWEST))))
+        }
+    }
+}
+
+/** Warnings for whoever wants to hold a pace. */
+@Composable
+private fun PaceSettings(sport: Sport) = Panel(stringResource(R.string.pace_guard)) {
+    val app = LocalContext.current.app
+    var guard by remember { mutableStateOf(app.settings.paceGuard(sport)) }
+    fun change(new: PaceGuard) {
+        guard = new
+        app.settings.paceGuard(sport, new)
+    }
+    ToggleRow(stringResource(R.string.pace_on), guard.on, stringResource(R.string.pace_note)) {
+        change(if (guard.target == 0) PaceGuard.usual(app.workouts.all.value, sport) else guard.copy(on = it))
+    }
+    if (!guard.on) return@Panel
+    val targets = PaceGuard.targets(sport)
+    val margins = PaceGuard.margins(sport)
+    if (sport.byPace) {
+        // From slow to fast, as with everything else on a slider.
+        Rail(stringResource(R.string.pace_target), (targets.last - guard.target) / 5, 0..(targets.last - targets.first) / 5, stringResource(R.string.per_km, paceText(guard.target.toLong()))) {
+            change(guard.copy(target = targets.last - it * 5))
+        }
+        Rail(stringResource(R.string.pace_margin), guard.margin / 5, margins.first / 5..margins.last / 5, stringResource(R.string.seconds_short, guard.margin)) {
+            change(guard.copy(margin = it * 5))
+        }
+    } else {
+        Rail(stringResource(R.string.pace_target), guard.target, targets, stringResource(R.string.kmh_whole, guard.target)) { change(guard.copy(target = it)) }
+        Rail(stringResource(R.string.pace_margin), guard.margin, margins, stringResource(R.string.kmh_whole, guard.margin)) { change(guard.copy(margin = it)) }
+    }
+    Text(guard.text(sport), color = Fold.Quiet)
+}
+
+/** What there is to load a barbell with. */
+@Composable
+private fun BarbellSettings() = Panel(stringResource(R.string.barbell)) {
+    val settings = LocalContext.current.app.settings
+    var barbell by remember { mutableStateOf(settings.barbell) }
+    fun change(new: Barbell) {
+        barbell = new
+        settings.barbell = new
+    }
+    Text(stringResource(R.string.bar_weight), color = Fold.Quiet)
+    Loose { Barbell.BARS.forEach { Chip("${weightText(it)} kg", it == barbell.bar) { change(barbell.copy(bar = it)) } } }
+    Text(stringResource(R.string.plates_there), color = Fold.Quiet)
+    Loose {
+        Barbell.PLATES.forEach { plate ->
+            Chip(weightText(plate), plate in barbell.plates) {
+                change(barbell.copy(plates = Barbell.PLATES.filter { if (it == plate) it !in barbell.plates else it in barbell.plates }))
+            }
         }
     }
 }

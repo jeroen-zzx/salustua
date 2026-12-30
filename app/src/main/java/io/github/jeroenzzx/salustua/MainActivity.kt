@@ -140,7 +140,7 @@ private fun Screens() {
         key(tab, open) {
             when {
                 open == ENTER_ROWING -> EnterRowingScreen(::finished)
-                workout != null -> WorkoutScreen(workout, ::back)
+                workout != null -> WorkoutScreen(workout, { open = it.toString() }, ::back)
                 tab == 0 -> TrainScreen { open = ENTER_ROWING }
                 tab == 1 && open == null -> PlansScreen(plansOf, { plansOf = it }, { open = it.toString() }) { tab = 0 }
                 tab == 1 -> open?.toIntOrNull()?.let { index ->

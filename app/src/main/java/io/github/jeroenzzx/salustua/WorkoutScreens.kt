@@ -1,5 +1,13 @@
 package io.github.jeroenzzx.salustua
 
+import kotlin.math.abs
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.clickable
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.key
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
@@ -142,6 +150,14 @@ fun RecordingScreen(live: Live, scroll: ScrollState = rememberScrollState()) = P
         if (workout.sport == Sport.STRENGTH) LiftKeys(live, now)
     }
     if (steered) keys()
+    var mapFirst by remember { mutableStateOf(settings.mapFirst) }
+    val map = @Composable {
+        LiveMap(workout, mapFirst) {
+            mapFirst = it
+            settings.mapFirst = it
+        }
+    }
+    if (workout.sport.gps && mapFirst) map()
     MeterBoard(live, soFar, now, tiles, edit, ::arrange)
     if (edit) {
         SpareMeters(workout.sport, tiles, ::arrange) {
@@ -150,6 +166,7 @@ fun RecordingScreen(live: Live, scroll: ScrollState = rememberScrollState()) = P
         }
     }
     if (!steered) keys()
+    if (workout.sport.gps && !mapFirst) map()
     if (workout.sport.racket) ScoreKeys(workout, workout.sport == Sport.PADEL && settings.goldenPoint)
     if (settings.musicKeys) MusicKeys(workout.sport)
     val scope = rememberCoroutineScope()
@@ -199,9 +216,11 @@ fun FinishScreen(workout: Workout, onDone: (Long?) -> Unit) = Page(stringResourc
     var felt by rememberSaveable { mutableStateOf<Int?>(null) }
     Panel { Text("${stringResource(workout.sport.title)} · ${durationText(workout.seconds)}") }
     FeltPanel(felt) { felt = it }
+    var note by rememberSaveable { mutableStateOf(workout.note) }
+    Panel { NoteField(note) { note = it } }
 
     fun save(entry: Pair<Int, Int>?) {
-        context.keep(workout.copy(felt = felt).calculated(context.app.settings.profile.value, entry))
+        context.keep(workout.copy(felt = felt, note = note.trim()).calculated(context.app.settings.profile.value, entry))
         Recorder.clear(context)
         onDone(workout.id)
     }
@@ -282,7 +301,7 @@ fun EnterRowingScreen(onDone: (Long?) -> Unit) = Page(stringResource(R.string.en
 }
 
 @Composable
-fun WorkoutScreen(workout: Workout, onBack: () -> Unit) = Page(stringResource(workout.sport.title)) {
+fun WorkoutScreen(workout: Workout, onOpen: (Long) -> Unit, onBack: () -> Unit) = Page(stringResource(workout.sport.title)) {
     val context = LocalContext.current
     val resources = LocalResources.current
     val app = context.app
@@ -331,6 +350,8 @@ fun WorkoutScreen(workout: Workout, onBack: () -> Unit) = Page(stringResource(wo
             }
         }
     }
+    NotePanel(workout) { app.workouts.save(workout.copy(note = it)) }
+    AgainPanel(workout, onOpen)
     if (workout.sets.isNotEmpty()) Panel(stringResource(R.string.sets)) {
         SetRows(workout.sets)
         if (workout.lifted() > 0) Fact(R.string.lifted, kilosText(workout.lifted()) + " kg")
@@ -382,6 +403,33 @@ fun WorkoutScreen(workout: Workout, onBack: () -> Unit) = Page(stringResource(wo
         Toast.makeText(context, R.string.recalculated, Toast.LENGTH_SHORT).show()
     })
 
+    var cutting by rememberSaveable { mutableStateOf(false) }
+    if (cutting) {
+        CutPanel(workout, { cutting = false }) { from, to ->
+            app.scope.launch {
+                // What went to Health Connect goes first, since there it is known by when it began.
+                try {
+                    if (workout.inHealth) app.health.delete(workout.id)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Toast.makeText(context, resources.getString(R.string.health_failed, e.message), Toast.LENGTH_LONG).show()
+                    return@launch
+                }
+                val short = workout.cut(from, to).copy(inHealth = false)
+                    .calculated(profile, workout.rowing?.let { it.level to it.strokes })
+                context.keep(short)
+                if (short.id != workout.id) {
+                    onOpen(short.id)
+                    app.workouts.delete(workout.id)
+                }
+                cutting = false
+            }
+        }
+    } else if (workout.end - workout.start >= 60_000) {
+        SecondaryButton(stringResource(R.string.cut), { cutting = true })
+    }
+
     HealthButton(workout.inHealth, if (workout.track.isEmpty()) HealthStore.WRITE else HealthStore.ALL) { app.health.save(workout) }
     SecondaryButton(stringResource(R.string.export), {
         val folder = File(context.cacheDir, "export").apply {
@@ -412,6 +460,102 @@ fun WorkoutScreen(workout: Workout, onBack: () -> Unit) = Page(stringResource(wo
         }
     }
 }
+
+@Composable
+private fun NoteField(note: String, onChange: (String) -> Unit) = OutlinedTextField(
+    note, { onChange(it.take(2_000)) }, Modifier.fillMaxWidth(), label = { Text(stringResource(R.string.note)) }, minLines = 2, maxLines = 8,
+    keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
+)
+
+@Composable
+private fun NotePanel(workout: Workout, onSave: (String) -> Unit) {
+    var edit by rememberSaveable { mutableStateOf(false) }
+    var note by rememberSaveable(workout.note) { mutableStateOf(workout.note) }
+    Panel(stringResource(R.string.note).takeIf { !edit }) {
+        if (edit) NoteField(note) { note = it } else if (workout.note.isNotEmpty()) Text(workout.note)
+        QuietButton(stringResource(if (edit) R.string.save else if (workout.note.isEmpty()) R.string.note_add else R.string.change), {
+            if (edit && note.trim() != workout.note) onSave(note.trim())
+            edit = !edit
+        })
+    }
+}
+
+/** For whoever forgot to stop, or started too soon. */
+@Composable
+private fun CutPanel(workout: Workout, onClose: () -> Unit, onCut: (Long, Long) -> Unit) = Panel(stringResource(R.string.cut)) {
+    val steps = ((workout.end - workout.start) / CUT_STEP).toInt()
+    var from by rememberSaveable { mutableIntStateOf(0) }
+    var to by rememberSaveable { mutableIntStateOf(steps) }
+    var sure by remember { mutableStateOf(false) }
+    // At the ends of the sliders nothing is lost, also when the length is no whole number of steps.
+    val start = workout.start + from * CUT_STEP
+    val end = if (to == steps) workout.end else workout.start + to * CUT_STEP
+    val left = remember(workout, start, end) { workout.cut(start, end) }
+    Text(stringResource(R.string.cut_note), color = Fold.Quiet)
+    if (workout.track.size > 1) RouteMap(workout.track, workout.pauses, kept = start..end)
+    CutRail(stringResource(R.string.cut_from), from, steps) { from = it.coerceIn(0, to - 2) }
+    CutRail(stringResource(R.string.cut_to), to, steps) { to = it.coerceIn(from + 2, steps) }
+    val far = left.metres?.takeIf { it > 0 && workout.rowing == null }?.let { distanceText(it) }
+    Fact(R.string.cut_left, listOfNotNull(durationText(left.seconds), far?.replace(' ', '\u00a0')).joinToString(" · "))
+    Loose {
+        if (from > 0 || to < steps) SecondaryButton(stringResource(R.string.cut_do), { sure = true })
+        QuietButton(stringResource(R.string.cancel), onClose)
+    }
+    if (sure) Confirm(R.string.cut_question, R.string.cut_do, { sure = false }) { onCut(start, end) }
+}
+
+private const val CUT_STEP = 5_000L
+
+/** A slider for the large steps, with keys for the small ones. */
+@Composable
+private fun CutRail(label: String, value: Int, steps: Int, onChange: (Int) -> Unit) {
+    var round by remember { mutableIntStateOf(0) }
+    fun move(by: Int) {
+        onChange(value + by)
+        round++
+    }
+    key(round) { Rail(label, value, 0..steps, durationText(value * CUT_STEP / 1000), onChange) }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        SmallKey("−", stringResource(R.string.earlier_by, label)) { move(-1) }
+        SmallKey("+", stringResource(R.string.later_by, label)) { move(1) }
+    }
+}
+
+/** How it went on the same route before. */
+@Composable
+private fun AgainPanel(workout: Workout, onOpen: (Long) -> Unit) {
+    if (!workout.sport.gps || workout.track.size < 2) return
+    val all by LocalContext.current.app.workouts.all.collectAsStateWithLifecycle()
+    val found by produceState(emptyList<Again>(), workout, all) { value = withContext(Dispatchers.Default) { workout.again(all) } }
+    val now = found.find { it.workout.id == workout.id } ?: return
+    val before = found.filter { it.workout.start < workout.start }
+    Panel(stringResource(R.string.again)) {
+        @Composable
+        fun against(other: Again, faster: Int, slower: Int, even: Int) {
+            val seconds = other.seconds - now.seconds
+            Text(if (seconds == 0L) stringResource(even) else stringResource(if (seconds > 0) faster else slower, durationText(abs(seconds))))
+        }
+        before.firstOrNull()?.let { against(it, R.string.again_faster, R.string.again_slower, R.string.again_even) }
+        val best = found.minBy { it.seconds }
+        if (best.seconds == now.seconds) Text(stringResource(R.string.again_best))
+        else if (best != before.firstOrNull()) against(best, R.string.again_best, R.string.again_from_best, R.string.again_best)
+        // This one is always among them, also when it is long ago.
+        (found.filter { it != now }.take(5) + now).sortedByDescending { it.workout.start }.forEach { one ->
+            Hairline()
+            val here = one == now
+            Row(
+                Modifier.fillMaxWidth().then(if (here) Modifier else Modifier.clickable { onOpen(one.workout.id) }).heightIn(min = 48.dp).together(),
+                Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
+            ) {
+                Text(if (here) stringResource(R.string.again_this) else dayText(one.workout.start), Modifier.weight(1f), color = if (here) Fold.Sand else Fold.Quiet)
+                Text(rateText(workout.sport, one.metres, one.seconds), style = MaterialTheme.typography.titleMedium)
+            }
+        }
+        Text(stringResource(R.string.again_note), color = Fold.Quiet, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+private fun dayText(at: Long): String = DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).format(Instant.ofEpochMilli(at).atZone(ZoneId.systemDefault()))
 
 fun Context.share(file: File, type: String) {
     val uri = FileProvider.getUriForFile(this, "$packageName.files", file)

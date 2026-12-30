@@ -76,3 +76,24 @@ fun balance(workouts: List<Workout>, today: LocalDate, limits: Map<Sport, Limits
     if (before.isEmpty()) return null
     return Balance(loads.filter { it.first < 7 }.sumOf { it.second }, before.sumOf { it.second } / 4)
 }
+
+/**
+ * What training left behind on a day, after Banister: [fitness] as the average load per day with a memory of six weeks and
+ * [fatigue] with one of a week.
+ */
+data class Form(val day: LocalDate, val fitness: Double, val fatigue: Double)
+
+/** Every day from the first workout to [today]. */
+fun forms(workouts: List<Workout>, today: LocalDate, limits: Map<Sport, Limits>): List<Form> {
+    val loads = workouts.groupBy { it.day() }.mapValues { (_, done) -> done.sumOf { it.load(limits[it.sport]) } }
+    val first = loads.keys.filter { it <= today }.minOrNull() ?: return emptyList()
+    var fitness = 0.0
+    var fatigue = 0.0
+    return (0..ChronoUnit.DAYS.between(first, today)).map {
+        val day = first.plusDays(it)
+        val load = loads[day] ?: 0
+        fitness += (load - fitness) / 42
+        fatigue += (load - fatigue) / 7
+        Form(day, fitness, fatigue)
+    }
+}

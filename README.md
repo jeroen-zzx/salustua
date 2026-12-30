@@ -59,9 +59,10 @@ Needs Android 14 or later. In English and Dutch.
 - Meters you choose, in the size and order you choose, separately per sport and for a folded and an unfolded screen.
 - Segments by one key, also from the notification, and names for them from warming up to cooling down if you like.
 - Plans that vibrate and speak at every step. An H59 band can vibrate along (new, and not yet proven on every band).
-- Sets, repetitions and weights, freely or along your own days of training.
+- Sets, repetitions and weights, freely or along your own days of training, with warm-up sets and which plates go on the bar.
 - A voice that tells what you choose, every so many kilometres or minutes: distance, pace, speed, time and heart rate.
-- Training by heart rate: a warning when it gets too high or too low.
+- Training by heart rate or by pace: a warning when it gets too high or too low, too fast or too slow.
+- Your route while you are on it, over a map if you want.
 - Goes on with the screen off, and says so when the phone stops GPS to save its battery.
 - Score keeping for tennis and padel.
 - Keys for the music or podcast of any app, and a video app next to it or a small window on top of it.
@@ -69,6 +70,9 @@ Needs Android 14 or later. In English and Dutch.
 
 **Afterwards**
 - A history with charts, routes and heart rate zones, weekly goals, training load and records.
+- The same route again: how much faster or slower than last time, and than your fastest.
+- Fitness and fatigue as lines over months.
+- Notes, and cutting a workout to length when you forgot to stop.
 - Advice on going all out today, from sleep, resting heart rate and recent training.
 - Heart rate limits per sport that learn from how hard it felt, or that you set yourself.
 - Steps, sleep, resting heart rate and oxygen from Health Connect.

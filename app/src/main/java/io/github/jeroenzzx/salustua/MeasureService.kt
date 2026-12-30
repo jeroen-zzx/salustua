@@ -37,6 +37,7 @@ class MeasureService : Service() {
     private var lookedAt = 0L
     private val turns = Turns()
     private val heartWatch = HeartWatch()
+    private val paceWatch = Watch()
     private var wakeLock: PowerManager.WakeLock? = null
     private val handler = Handler(Looper.getMainLooper())
 
@@ -71,7 +72,7 @@ class MeasureService : Service() {
                     if (speaks) voice.say(if (step == null) getString(R.string.timer_done) else spoken(step))
                 }
             }
-            val last = live.workout.sets.lastOrNull() ?: return
+            val last = live.workout.sets.lastOrNull()?.takeIf { !it.warmup } ?: return
             val usual = app.settings.restSeconds
             val rest = live.routine?.restAfter(live.workout.sets, usual) ?: usual
             if (rest > 0 && last.at > restedAfter && now - last.at >= rest * 1000L) {
@@ -91,7 +92,10 @@ class MeasureService : Service() {
             buzz(3)
             if (settings.speakSplits(sport)) voice.say(getString(R.string.said_no_gps))
         }
-        if (live.pausedAt != null) return heartWatch.reset()
+        if (live.pausedAt != null) {
+            heartWatch.reset()
+            return paceWatch.reset()
+        }
         val moved = live.moved(now)
         val beats = live.steadyHeartRate(now)
         val guard = settings.guard(sport)
@@ -103,6 +107,14 @@ class MeasureService : Service() {
             null -> Unit
         } else {
             heartWatch.reset()
+        }
+        val pace = settings.paceGuard(sport)
+        val speed = if (pace.on && live.plan == null && moved > PaceGuard.GETTING_GOING) live.workout.speedNow(now) else null
+        if (speed == null) paceWatch.reset() else when (paceWatch.feed(now, pace.side(sport, speed), pace)) {
+            Warning.TOO_HIGH -> warnPace(2, R.string.said_too_fast, sport, speed)
+            Warning.TOO_LOW -> warnPace(1, R.string.said_too_slow, sport, speed)
+            Warning.FINE -> voice.say(getString(R.string.said_pace_fine))
+            null -> Unit
         }
         if (!settings.speakSplits(sport)) return
         val talk = settings.talk(sport)
@@ -116,6 +128,11 @@ class MeasureService : Service() {
     private fun warn(times: Int, text: Int, beats: Int) {
         buzz(times)
         voice.say(getString(text, beats))
+    }
+
+    private fun warnPace(times: Int, text: Int, sport: Sport, speed: Int) {
+        buzz(times)
+        voice.say(getString(text, if (sport.byPace) getString(R.string.pace_spoken, spoken(speed)) else getString(R.string.speed_spoken, speed / 10.0)))
     }
 
     /** [far] and [step] are the round distance that was just reached and how far that is from the one before, or 0. */

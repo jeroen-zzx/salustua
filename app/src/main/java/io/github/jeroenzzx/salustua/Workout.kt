@@ -62,6 +62,8 @@ data class Workout(
     val sets: List<LiftSet> = emptyList(),
     /** Name of the plan or routine it followed. */
     val plan: String? = null,
+    /** What the owner wrote with it. */
+    val note: String = "",
 ) {
     val id get() = start
     val seconds get() = ((end - start - pauses.sumOf { it.to - it.from }) / 1000).coerceAtLeast(0)
@@ -207,10 +209,13 @@ fun Workout.toJson(): String = JSONObject().apply {
     if (rallies.isNotEmpty()) put("rallies", rallies)
     felt?.let { put("felt", it) }
     plan?.let { put("plan", it) }
+    if (note.isNotEmpty()) put("note", note)
     if (sets.isNotEmpty()) {
         put("sets", JSONArray().also { json ->
             sets.forEach { json.put(it.at - start).put(it.exercise).put(it.reps).put(it.kg) }
         })
+        val warmups = sets.indices.filter { sets[it].warmup }
+        if (warmups.isNotEmpty()) put("warmups", JSONArray(warmups))
     }
 }.toString()
 
@@ -218,6 +223,7 @@ fun workoutFromJson(text: String): Workout {
     val json = JSONObject(text)
     val start = json.getLong("start")
     val pauses = json.optJSONArray("pauses") ?: JSONArray()
+    val warmups = json.optJSONArray("warmups")?.let { all -> (0 until all.length()).map(all::getInt) }.orEmpty()
     val guessed = json.optJSONArray("guessed")?.let { all -> (0 until all.length()).map { start + all.getLong(it) } }.orEmpty()
     return Workout(
         sport = Sport.valueOf(json.getString("sport")),
@@ -262,9 +268,10 @@ fun workoutFromJson(text: String): Workout {
         rallies = json.optString("rallies"),
         felt = if (json.has("felt")) json.getInt("felt").coerceIn(1, 4) else null,
         plan = if (json.has("plan")) json.getString("plan") else null,
+        note = json.optString("note"),
         sets = json.optJSONArray("sets")?.let { sets ->
             (0 until sets.length() - 3 step 4).map {
-                LiftSet(start + sets.getLong(it), sets.getString(it + 1), sets.getInt(it + 2), sets.getDouble(it + 3))
+                LiftSet(start + sets.getLong(it), sets.getString(it + 1), sets.getInt(it + 2), sets.getDouble(it + 3), it / 4 in warmups)
             }
         }.orEmpty(),
     )

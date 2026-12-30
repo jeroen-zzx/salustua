@@ -3,8 +3,8 @@ package io.github.jeroenzzx.salustua
 import org.json.JSONArray
 import org.json.JSONObject
 
-/** One set of an exercise. [kg] is 0 for one with just the body. */
-data class LiftSet(val at: Long, val exercise: String, val reps: Int, val kg: Double)
+/** One set of an exercise. [kg] is 0 for one with just the body. A [warmup] counts for nothing but itself. */
+data class LiftSet(val at: Long, val exercise: String, val reps: Int, val kg: Double, val warmup: Boolean = false)
 
 /**
  * An exercise in a routine. [rest] in seconds after a set, or null for the usual. With [linked] it makes a superset with
@@ -40,7 +40,7 @@ data class Routine(val name: String, val goals: List<Goal>, val program: String 
 
     /** The turns that are left. A set of something else than planned leaves the plan as it is. */
     fun left(done: List<LiftSet>): List<Turn> {
-        val counts = done.groupingBy { it.exercise }.eachCount().toMutableMap()
+        val counts = done.filter { !it.warmup }.groupingBy { it.exercise }.eachCount().toMutableMap()
         return turns.filter { turn ->
             val count = counts[turn.goal.exercise] ?: 0
             if (count > 0) counts[turn.goal.exercise] = count - 1
@@ -50,9 +50,9 @@ data class Routine(val name: String, val goals: List<Goal>, val program: String 
 
     /** Seconds of rest after the last set that was [done], with [usual] for an exercise that does not say. */
     fun restAfter(done: List<LiftSet>, usual: Int): Int {
-        val last = done.lastOrNull() ?: return 0
+        val last = done.lastOrNull()?.takeIf { !it.warmup } ?: return 0
         if (left(done).isEmpty()) return 0
-        val turn = turns.filter { it.goal.exercise == last.exercise }.getOrNull(done.count { it.exercise == last.exercise } - 1)
+        val turn = turns.filter { it.goal.exercise == last.exercise }.getOrNull(done.count { !it.warmup && it.exercise == last.exercise } - 1)
         return if (turn?.rests == false) 0 else turn?.goal?.rest ?: usual
     }
 }
@@ -70,12 +70,12 @@ fun List<Routine>.after(last: String?): Routine? {
 
 /** The sets of [exercise] in the last workout that had it, from workouts with the newest first. */
 fun List<Workout>.lastSets(exercise: String): List<LiftSet> =
-    firstNotNullOfOrNull { workout -> workout.sets.filter { it.exercise == exercise }.ifEmpty { null } }.orEmpty()
+    firstNotNullOfOrNull { workout -> workout.sets.filter { it.exercise == exercise && !it.warmup }.ifEmpty { null } }.orEmpty()
 
 /** The most someone could lift once, after Epley. Beyond twelve times that says little. */
 fun LiftSet.oneTime(): Double? = if (kg > 0 && reps in 1..12) (if (reps == 1) kg else kg * (1 + reps / 30.0)) else null
 
-fun Workout.lifted(): Double = sets.sumOf { it.reps * it.kg }
+fun Workout.lifted(): Double = sets.sumOf { if (it.warmup) 0.0 else it.reps * it.kg }
 
 @JvmName("routinesAsText")
 fun List<Routine>.asText(): String = JSONArray().also { all ->

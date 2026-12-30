@@ -33,6 +33,9 @@ class OldVersionsTest {
     private val v08 = """{"version":1,"sport":"RUNNING","start":$start,"end":1700000100000,"pauses":[],"heartRate":[],
         "cadence":[],"inHealth":false,"marks":[10000,"",30000,"FAST"],"guessed":[30000],"plan":"Tempo"}"""
 
+    private val v10 = """{"version":1,"sport":"STRENGTH","start":$start,"end":1700000100000,"pauses":[],"heartRate":[],
+        "cadence":[],"inHealth":false,"note":"Good day","sets":[5000,"Squat",8,40,9000,"Squat",8,80],"warmups":[0]}"""
+
     private val expected = listOf(
         Workout(
             Sport.ROWING, start, start + 600_000, listOf(Pause(start + 60_000, start + 90_000)),
@@ -57,11 +60,15 @@ class OldVersionsTest {
             Sport.RUNNING, start, start + 100_000, plan = "Tempo",
             marks = listOf(Mark(start + 10_000, null), Mark(start + 30_000, Effort.FAST, true)),
         ),
+        Workout(
+            Sport.STRENGTH, start, start + 100_000, note = "Good day",
+            sets = listOf(LiftSet(start + 5_000, "Squat", 8, 40.0, true), LiftSet(start + 9_000, "Squat", 8, 80.0)),
+        ),
     )
 
     @Test
     fun `workouts of every version`() {
-        listOf(v01, v02, v03, v06, v08).zip(expected).forEach { (text, workout) ->
+        listOf(v01, v02, v03, v06, v08, v10).zip(expected).forEach { (text, workout) ->
             assertEquals(workout, workoutFromJson(text))
             // And once more after this version has saved it.
             assertEquals(workout, workoutFromJson(workoutFromJson(text).toJson()))

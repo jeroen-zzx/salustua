@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
+import org.json.JSONException
 import org.json.JSONObject
 import android.app.Application
 import android.content.Context
@@ -204,6 +205,35 @@ class Settings(private val app: Context) {
 
     fun guard(sport: Sport, guard: Guard) = prefs.edit { putString("guard-${sport.name}", guard.asText()) }
 
+    fun paceGuard(sport: Sport) = PaceGuard.from(text("pace-${sport.name}"), sport)
+
+    fun paceGuard(sport: Sport, guard: PaceGuard) = prefs.edit { putString("pace-${sport.name}", guard.asText()) }
+
+    var barbell: Barbell
+        get() = Barbell.from(text("barbell"))
+        set(value) = prefs.edit { putString("barbell", value.asText()) }
+
+    /** Whether an exercise goes with a barbell, or null when that was never said. */
+    fun withBar(exercise: String): Boolean? = bars().let { if (it.has(exercise)) it.optBoolean(exercise) else null }
+
+    fun withBar(exercise: String, on: Boolean) = prefs.edit { putString("bars", bars().put(exercise, on).toString()) }
+
+    private fun bars() = try {
+        JSONObject(text("bars") ?: "{}")
+    } catch (_: JSONException) {
+        JSONObject()
+    }
+
+    /** The map on the screen of a workout. */
+    var liveMap: Boolean
+        get() = flag("liveMap", true)
+        set(value) = prefs.edit { putBoolean("liveMap", value) }
+
+    /** That map above the meters instead of below them. */
+    var mapFirst: Boolean
+        get() = flag("mapFirst", false)
+        set(value) = prefs.edit { putBoolean("mapFirst", value) }
+
     /** The question about using the battery was put off. */
     var batteryLater: Boolean
         get() = flag("batteryLater", false)
@@ -302,8 +332,8 @@ class Settings(private val app: Context) {
     }
 
     private companion object {
-        val FLAGS = Regex("(shareRowingDistance|goldenPoint|buzzBand|musicKeys|pauseMusic|smallWindow|(autoPause|speakSplits|speakTimer)(-[A-Z]+)?)")
-        val MOVES = Regex("(${FLAGS.pattern}|goalMinutes|goalWorkouts|restSeconds|lastSport|routines|plans|(heart|plan|music|apps|talk|guard)-[A-Z]+|meters-[A-Z]+-(true|false))")
+        val FLAGS = Regex("(shareRowingDistance|goldenPoint|buzzBand|musicKeys|pauseMusic|smallWindow|liveMap|mapFirst|(autoPause|speakSplits|speakTimer)(-[A-Z]+)?)")
+        val MOVES = Regex("(${FLAGS.pattern}|goalMinutes|goalWorkouts|restSeconds|lastSport|routines|plans|barbell|bars|(heart|plan|music|apps|talk|guard|pace)-[A-Z]+|meters-[A-Z]+-(true|false))")
     }
 
     private fun number(name: String) = prefs.getString(name, null)?.toDoubleOrNull()

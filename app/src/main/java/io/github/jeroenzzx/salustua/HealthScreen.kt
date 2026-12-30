@@ -1,5 +1,21 @@
 package io.github.jeroenzzx.salustua
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import kotlin.math.abs
+import java.time.format.DateTimeFormatter
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.background
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.produceState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -73,7 +89,67 @@ fun HealthScreen(workouts: List<Workout>) = Page(stringResource(R.string.health)
         }
         Text(stringResource(R.string.load_note), color = Fold.Quiet, style = MaterialTheme.typography.bodySmall)
     }
+    FormPanel(workouts, today, limits)
     Daily(workouts, limits)
+}
+
+/** Fitness and fatigue as lines over the last months. */
+@Composable
+private fun FormPanel(workouts: List<Workout>, today: LocalDate, limits: Map<Sport, Limits>) {
+    val all by produceState<List<Form>?>(null, workouts, today, limits) { value = withContext(Dispatchers.Default) { forms(workouts, today, limits) } }
+    val forms = all ?: return
+    var year by rememberSaveable { mutableStateOf(false) }
+    Panel(stringResource(R.string.form)) {
+        if (forms.size < 14) {
+            Text(stringResource(R.string.form_empty), color = Fold.Quiet)
+            return@Panel
+        }
+        val shown = remember(forms, year) { forms.takeLast(if (year) 365 else 91) }
+        val now = forms.last()
+        val month = forms.getOrNull(forms.size - 29)
+        Figure(stringResource(R.string.form_fitness), "${now.fitness.roundToInt()}")
+        Figure(stringResource(R.string.form_fatigue), "${now.fatigue.roundToInt()}")
+        if (month != null) {
+            val more = now.fitness.roundToInt() - month.fitness.roundToInt()
+            Text(
+                if (more == 0) stringResource(R.string.form_even)
+                else stringResource(if (more > 0) R.string.form_up else R.string.form_down, abs(more)),
+            )
+        }
+        val marks = remember(shown) { scale(0, shown.maxOf { maxOf(it.fitness, it.fatigue) }.roundToInt(), 10) }
+        val days = remember(shown) {
+            val format = DateTimeFormatter.ofPattern(if (year) "MMM yy" else "d MMM")
+            listOf(shown.first(), shown[shown.size / 2], shown.last()).map { format.format(it.day) }
+        }
+        val about = stringResource(R.string.form_chart, shown.first().fitness.roundToInt(), now.fitness.roundToInt())
+        Graph(marks.map { "$it" }, 160.dp, days, about) {
+            fun line(value: (Form) -> Double) = Path().apply {
+                shown.forEachIndexed { index, form ->
+                    val x = size.width * index / shown.lastIndex
+                    val y = size.height * (1 - value(form).toFloat() / marks.last())
+                    if (index == 0) moveTo(x, y) else lineTo(x, y)
+                }
+            }
+            drawPath(line { it.fatigue }, Fold.Quiet.copy(alpha = 0.6f), style = Stroke(1.dp.toPx(), join = StrokeJoin.Round))
+            drawPath(line { it.fitness }, Fold.Bronze, style = Stroke(2.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
+        Loose {
+            Key(stringResource(R.string.form_fitness), Fold.Bronze, 2.5.dp)
+            Key(stringResource(R.string.form_fatigue), Fold.Quiet.copy(alpha = 0.6f), 1.dp)
+        }
+        if (forms.size > 91) Loose {
+            Chip(stringResource(R.string.three_months), !year) { year = false }
+            Chip(stringResource(R.string.one_year), year) { year = true }
+        }
+        Text(stringResource(R.string.form_note), color = Fold.Quiet, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** What a line in a chart stands for. */
+@Composable
+private fun Key(text: String, color: Color, thick: Dp) = Row(Modifier.padding(end = 12.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+    Box(Modifier.size(20.dp, thick).background(color))
+    Text(text, color = Fold.Quiet, style = MaterialTheme.typography.bodySmall)
 }
 
 @Composable

@@ -49,7 +49,7 @@ fun bests(workouts: List<Workout>, sport: Sport): List<Best> {
             null
         },
         most(Feat.WATTS) { workout -> workout.rowing?.watts?.toDouble()?.takeIf { workout.seconds >= 300 } },
-    ) + mine.flatMap { workout -> workout.sets.map { workout to it } }.groupBy { it.second.exercise }.mapNotNull { (exercise, all) ->
+    ) + mine.flatMap { workout -> workout.sets.filter { !it.warmup }.map { workout to it } }.groupBy { it.second.exercise }.mapNotNull { (exercise, all) ->
         all.mapNotNull { (workout, set) -> set.oneTime()?.let { Best(Feat.LIFTED, it, workout, exercise = exercise) } }.maxByOrNull { it.value }
     }.sortedBy { it.exercise }
 }

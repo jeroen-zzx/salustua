@@ -1,5 +1,6 @@
 package io.github.jeroenzzx.salustua
 
+import androidx.compose.ui.text.style.TextOverflow
 import android.Manifest
 import android.bluetooth.BluetoothManager
 import android.content.Context
@@ -113,6 +114,11 @@ fun Guard.text() = when {
     else -> stringResource(R.string.guard_between, low, high)
 }
 
+@Composable
+fun PaceGuard.text(sport: Sport) =
+    if (sport.byPace) stringResource(R.string.pace_range, paceText(target - margin.toLong()), paceText(target + margin.toLong()))
+    else stringResource(R.string.speed_range, target - margin, target + margin)
+
 val RECORDED = Sport.entries - Sport.OTHER
 
 val Sport.icon
@@ -203,6 +209,14 @@ private fun StartWorkout() {
             ToggleRow(stringResource(R.string.guard_on), guard.on, guard.text()) {
                 guard = guard.copy(on = it)
                 settings.guard(sport, guard)
+            }
+        }
+        var pace by remember(sport) { mutableStateOf(settings.paceGuard(sport)) }
+        if (pace.target > 0) {
+            Hairline()
+            ToggleRow(stringResource(R.string.pace_on), pace.on, pace.text(sport)) {
+                pace = pace.copy(on = it)
+                settings.paceGuard(sport, pace)
             }
         }
         if (refused) Text(stringResource(R.string.place_refused), color = MaterialTheme.colorScheme.error)
@@ -299,5 +313,8 @@ private fun WorkoutRow(workout: Workout, modifier: Modifier, onClick: () -> Unit
                 ).joinToString(" · ") { it.replace(' ', '\u00a0') },
                 color = Fold.Quiet,
             )
+        if (workout.note.isNotEmpty()) {
+            Text(workout.note, color = Fold.Quiet, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
     }
 }
