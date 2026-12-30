@@ -2,6 +2,8 @@ package io.github.jeroenzzx.salustua
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.os.Handler
+import android.os.Looper
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +17,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -29,6 +32,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
+import kotlin.concurrent.thread
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -71,18 +75,68 @@ data class Look(
     }
 }
 
-/** Keeps the [look] on the phone. Everything that is drawn with it changes along at once. */
-class LookStore(private val prefs: SharedPreferences?) {
+/**
+ * Keeps the [look] on the phone. Everything that is drawn with it changes along at once, also when one of the other apps
+ * sent it.
+ */
+class LookStore(private val prefs: SharedPreferences?, private val context: Context? = null) {
     var look by mutableStateOf(Look.from(prefs?.getString(NAME, null)))
         private set
+
+    /** Whether the look is kept the same in the other apps. */
+    var shared by mutableStateOf(prefs == null || isShared(prefs))
+        private set
+
+    /** Goes up when the look came from somewhere else than the sliders, which then have to start anew. */
+    var fromOutside by mutableIntStateOf(0)
+        private set
+
+    private val later = if (context == null) null else Handler(Looper.getMainLooper())
+    private val tell = Runnable { val now = look; thread { context?.showSiblings(now) } }
+
+    /** In a field, because the preferences themselves only hold on to it loosely. */
+    private val listener = SharedPreferences.OnSharedPreferenceChangeListener { changed, _ ->
+        val next = Look.from(changed.getString(NAME, null))
+        if (next != look) {
+            look = next
+            fromOutside++
+        }
+    }
+
+    init {
+        prefs?.registerOnSharedPreferenceChangeListener(listener)
+        // An app that is new on the phone starts out like the others.
+        if (context != null && prefs != null && shared && !prefs.contains(NAME)) thread {
+            val theirs = context.lookOfSiblings()
+            if (theirs != null && !prefs.contains(NAME)) prefs.edit().putString(NAME, Look().dressedAs(theirs).asText()).apply()
+        }
+    }
 
     fun change(next: Look) {
         look = next
         prefs?.edit()?.putString(NAME, next.asText())?.apply()
+        if (shared) tellSoon()
     }
 
-    private companion object {
+    /** From now on the others look like this one, or each goes its own way. */
+    fun share(on: Boolean) {
+        shared = on
+        prefs?.edit()?.putBoolean(SHARED, on)?.apply()
+        if (on) tellSoon()
+    }
+
+    /** Not at every step of a slider. */
+    private fun tellSoon() {
+        later?.removeCallbacks(tell)
+        later?.postDelayed(tell, 400)
+    }
+
+    companion object {
         const val NAME = "look"
+        private const val SHARED = "shared"
+
+        fun prefsOf(context: Context): SharedPreferences = context.getSharedPreferences("look", Context.MODE_PRIVATE)
+        fun isShared(prefs: SharedPreferences) = prefs.getBoolean(SHARED, true)
     }
 }
 
@@ -91,7 +145,7 @@ val LocalLooks = staticCompositionLocalOf { LookStore(null) }
 @Composable
 fun rememberLooks(): LookStore {
     val context = LocalContext.current.applicationContext
-    return remember(context) { LookStore(context.getSharedPreferences("look", Context.MODE_PRIVATE)) }
+    return remember(context) { LookStore(LookStore.prefsOf(context), context) }
 }
 
 /** The part of the settings that is about how the app looks. The screen itself shows what each choice does. */
@@ -101,7 +155,7 @@ fun LookSettings() = Panel(stringResource(R.string.look_title)) {
     val look = looks.look
     // A slider keeps its own place, so after a reset they start anew.
     var round by remember { mutableIntStateOf(0) }
-    key(round) {
+    key(round, looks.fromOutside) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Tenths(R.string.look_bronze, look.bronze, 0..16) { looks.change(looks.look.copy(bronze = it)) }
             Tenths(R.string.look_glass, look.glass, 0..14) { looks.change(looks.look.copy(glass = it)) }
@@ -122,6 +176,10 @@ fun LookSettings() = Panel(stringResource(R.string.look_title)) {
     }
     Hairline()
     ToggleRow(stringResource(R.string.look_power), look.inPowerSave) { looks.change(looks.look.copy(inPowerSave = it)) }
+    val others = remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    LaunchedEffect(context) { others.value = context.siblings().isNotEmpty() }
+    if (others.value) ToggleRow(stringResource(R.string.look_share), looks.shared, onChange = looks::share)
     LightNote()
     QuietButton(stringResource(R.string.look_reset), {
         looks.change(Look())
