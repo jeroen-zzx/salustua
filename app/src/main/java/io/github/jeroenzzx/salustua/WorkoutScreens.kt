@@ -343,7 +343,7 @@ fun WorkoutScreen(workout: Workout, onBack: () -> Unit) = Page(stringResource(wo
         Panel(stringResource(R.string.splits)) {
             splits.forEachIndexed { index, split ->
                 if (index > 0) Hairline()
-                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+                Row(Modifier.fillMaxWidth().together(), Arrangement.SpaceBetween) {
                     Text(if (split.metres == 1000) "${index + 1}" else distanceText(split.metres))
                     Text(rateText(workout.sport, split.metres, split.seconds))
                 }
@@ -481,8 +481,8 @@ private fun PartLines(parts: List<Part>, sport: Sport, edit: Boolean, onChange: 
 @Composable
 private fun Fact(title: Int, value: String?) {
     if (value == null) return
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
-        Text(stringResource(title))
+    Row(Modifier.fillMaxWidth().together(), Arrangement.spacedBy(16.dp)) {
+        Text(stringResource(title), if (letters() < 1.3f) Modifier else Modifier.weight(1f))
         Text(value, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.End)
     }
 }

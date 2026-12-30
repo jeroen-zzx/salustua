@@ -139,7 +139,7 @@ fun kilosText(kg: Double): String = if (kg % 1.0 == 0.0) "%.0f".format(kg) else 
 
 @Composable
 fun setText(reps: Int, kg: Double) =
-    if (kg > 0) stringResource(R.string.set_text, reps, kilosText(kg)) else stringResource(R.string.reps_text, reps)
+    (if (kg > 0) stringResource(R.string.set_text, reps, kilosText(kg)) else stringResource(R.string.reps_text, reps)).replace(' ', '\u00a0')
 
 @Composable
 fun WordField(label: String, value: String, modifier: Modifier = Modifier, onChange: (String) -> Unit) = OutlinedTextField(
@@ -205,7 +205,7 @@ fun LiftKeys(live: Live, now: Long) = Panel(live.routine?.name ?: stringResource
         if (routine != null && rest == 0) {
             Text(stringResource(R.string.straight_on), color = Fold.Quiet)
         } else {
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().together(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                 Text(stringResource(if (rest in 1..gone) R.string.rest_over else R.string.rest))
                 Text(durationText(if (rest > gone) rest - gone else gone), style = MaterialTheme.typography.headlineMedium)
             }
@@ -244,8 +244,8 @@ fun LiftKeys(live: Live, now: Long) = Panel(live.routine?.name ?: stringResource
         Hairline()
         val open = left.groupingBy { it.goal }.eachCount()
         routine.goals.forEach { goal ->
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                Text(goal.exercise, color = if (goal in open) Fold.Sand else Fold.Quiet)
+            Row(Modifier.fillMaxWidth().together(), Arrangement.spacedBy(12.dp)) {
+                Text(goal.exercise, Modifier.weight(1f), color = if (goal in open) Fold.Sand else Fold.Quiet)
                 Text("${(goal.sets - (open[goal] ?: 0)).coerceAtLeast(0)} / ${goal.sets}", color = Fold.Quiet)
             }
         }

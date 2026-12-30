@@ -13,6 +13,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -45,9 +46,9 @@ import java.time.LocalDate
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
-private val NEEDED = arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+val NEEDED = arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
 
-private fun Context.bluetoothAllowed() =
+fun Context.bluetoothAllowed() =
     NEEDED.all { checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }
 
 private fun Context.may(permission: String) = checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
@@ -165,7 +166,8 @@ private fun StartWorkout() {
 
     Panel {
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            RECORDED.chunked(2).forEach { pair -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Two beside each other only while the names fit.
+            RECORDED.chunked(if (letters() < 1.3f) 2 else 1).forEach { pair -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 pair.forEach { option ->
                     Box(Modifier.weight(1f)) {
                         ChoiceRow(stringResource(option.title), sport == option, option.icon) {
@@ -266,8 +268,8 @@ private fun WorkoutRow(workout: Workout, modifier: Modifier, onClick: () -> Unit
 ) {
     Icon(workout.sport.icon, null, Modifier.size(20.dp), Fold.Quiet)
     Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
-        Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-            Text(stringResource(workout.sport.title), style = MaterialTheme.typography.titleMedium)
+        FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, itemVerticalAlignment = Alignment.CenterVertically) {
+            Text(stringResource(workout.sport.title), Modifier.padding(end = 12.dp), style = MaterialTheme.typography.titleMedium)
             Text(dateText(workout.start), style = MaterialTheme.typography.bodySmall, color = Fold.Quiet)
         }
         Text(
@@ -277,7 +279,7 @@ private fun WorkoutRow(workout: Workout, modifier: Modifier, onClick: () -> Unit
                     workout.heartRate.average()?.let { stringResource(R.string.bpm, it) },
                     workout.rowing?.let { stringResource(R.string.strokes_count, it.strokes) },
                     workout.kcal?.let { stringResource(R.string.kcal, it) },
-                ).joinToString(" · "),
+                ).joinToString(" · ") { it.replace(' ', '\u00a0') },
                 color = Fold.Quiet,
             )
     }

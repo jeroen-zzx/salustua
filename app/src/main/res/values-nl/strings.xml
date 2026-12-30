@@ -442,4 +442,30 @@
         <item>Opdrukken</item>
         <item>Lunges</item>
     </string-array>
+    <string name="welcome">Welkom bij Salustua</string>
+    <string name="welcome_what">Al je sporten in één app</string>
+    <string name="welcome_how">Kies een sport, tik op Starten en ga. Salustua houdt je tijd, afstand, hartslag en segmenten bij, en laat daarna zien hoe het ging.</string>
+    <string name="welcome_yours">Het blijft van jou</string>
+    <string name="welcome_yours_note">Je trainingen staan alleen op deze telefoon, zonder account. Kaart, weer en doorsturen naar Health Connect staan uit tot je ze zelf aanzet.</string>
+    <string name="welcome_medical">Salustua is geen medisch hulpmiddel. Calorieën en vermogen zijn soms geschat; dat staat er dan bij.</string>
+    <string name="welcome_devices">Hartslag, cadans en vermogen</string>
+    <string name="welcome_devices_note">Salustua werkt met H59-bandjes en met hartslagbanden, cadanssensoren en hometrainers die de Bluetooth-standaard volgen. Je vinkt ze aan op de pagina Trainen; koppelen in Android hoeft niet.</string>
+    <string name="welcome_allow">Daarvoor is toegang nodig tot apparaten in de buurt. Met meldingen kun je een training ook pauzeren of stoppen zonder de app te openen.</string>
+    <string name="welcome_allowed">De toegang is geregeld.</string>
+    <string name="welcome_without">Geen sensor?</string>
+    <string name="welcome_without_note">Dat kan ook. Buiten meet de telefoon je route en tempo; om de locatie vraagt de app pas bij je eerste training buiten. Kracht, tennis en padel hou je met de hand bij.</string>
+    <string name="welcome_places">Waar vind je wat?</string>
+    <string name="about_train">Kies je sport en eventueel een plan, en start.</string>
+    <string name="about_plans">Maak intervallen en krachtschema’s.</string>
+    <string name="about_history">Alles wat je deed, met je records.</string>
+    <string name="about_health">Je weekdoel, belasting en slaap.</string>
+    <string name="about_settings">Vul bij Profiel je gewicht en geboortejaar in: daarmee kloppen calorieën en hartslagzones beter. Hier zet je ook een back-up terug of haal je trainingen uit andere apps.</string>
+    <string name="skip">Overslaan</string>
+    <string name="next_page">Verder</string>
+    <string name="begin">Beginnen</string>
+    <string name="page_of">Pagina %1$d van %2$d</string>
+    <string name="explanation">Uitleg</string>
+    <string name="bars_summary">Staafgrafiek, van oud naar nieuw: %1$s</string>
+    <string name="score_spoken">Punten: wij %1$s, zij %2$s. Games: %3$d tegen %4$d. %5$s</string>
+    <string name="zone_spoken">Zone %1$d</string>
 </resources>

@@ -87,8 +87,8 @@ private fun Progress(text: String, done: Int, goal: Int) = Column(
 
 @Composable
 private fun Figure(title: String, value: String) =
-    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        Text(title, color = Fold.Quiet)
+    Row(Modifier.fillMaxWidth().together(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+        Text(title, Modifier.weight(1f), color = Fold.Quiet)
         Text(value, style = MaterialTheme.typography.titleLarge)
     }
 

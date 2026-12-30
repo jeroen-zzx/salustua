@@ -30,7 +30,7 @@ import java.time.LocalDate
 
 /** The parts of the settings that are not about a sport. */
 private enum class General(val title: Int) {
-    PROFILE(R.string.profile), SHARING(R.string.health_title), PRIVACY(R.string.privacy_title), MEDIA(R.string.media_title), LOOK(R.string.look_title), BACKUP(R.string.moving), LOG(R.string.log)
+    PROFILE(R.string.profile), SHARING(R.string.health_title), PRIVACY(R.string.privacy_title), MEDIA(R.string.media_title), LOOK(R.string.look_title), BACKUP(R.string.moving), LOG(R.string.log), EXPLAIN(R.string.explanation)
 }
 
 /** Unfolded, something is always open on the right. */
@@ -85,6 +85,7 @@ fun SettingsScreen(part: String?, onPart: (String?) -> Unit) {
                 Moving()
             }
             General.LOG -> Log()
+            General.EXPLAIN -> Explanation()
         }
         if (!wide) SecondaryButton(stringResource(R.string.back), { onPart(null) })
     }
@@ -224,7 +225,7 @@ private fun Moving() {
             Text(stringResource(R.string.backup_note), color = Fold.Quiet)
             SecondaryButton(stringResource(R.string.backup), { create.launch("salustua-${LocalDate.now()}.zip") })
         }
-        result?.let { Text(it) }
+        result?.let { Text(it, Modifier.announced()) }
     }
 }
 

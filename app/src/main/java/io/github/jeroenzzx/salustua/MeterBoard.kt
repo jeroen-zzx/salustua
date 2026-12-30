@@ -1,5 +1,7 @@
 package io.github.jeroenzzx.salustua
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.animation.core.animateIntOffsetAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -10,6 +12,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -185,7 +189,7 @@ fun MeterBoard(live: Live, soFar: Workout, now: Long, tiles: List<Tile>, edit: B
     BoxWithConstraints(Modifier.fillMaxWidth().glass()) {
         val density = LocalDensity.current
         val tileWidth = maxWidth / columns
-        val rowHeight = if (columns == 4) 128.dp else 112.dp
+        val rowHeight = (if (columns == 4) 128.dp else 112.dp) * letters().coerceIn(1f, 1.6f)
         val width = with(density) { maxWidth.toPx() } / columns
         val height = with(density) { rowHeight.toPx() }
         val cells = pack(tiles, columns)
@@ -247,12 +251,12 @@ fun MeterBoard(live: Live, soFar: Workout, now: Long, tiles: List<Tile>, edit: B
                         TileFace(tile, show(tile.meter, live, soFar, now, profile, limits[live.workout.sport]), live, edit)
                         if (edit) {
                             Row(Modifier.align(Alignment.TopEnd), Arrangement.spacedBy(0.dp)) {
-                                SmallKey(stringResource(tile.size.label), stringResource(R.string.resize)) {
+                                SmallKey(stringResource(tile.size.label), stringResource(R.string.resize) + ", " + stringResource(tile.meter.title)) {
                                     val sizes = TileSize.entries.filter { it.columns <= columns }
                                     val next = sizes[(sizes.indexOf(tile.size) + 1) % sizes.size]
                                     change(current.map { if (it.meter == tile.meter) it.copy(size = next) else it })
                                 }
-                                SmallKey("×", stringResource(R.string.remove)) {
+                                SmallKey("×", stringResource(R.string.remove) + ", " + stringResource(tile.meter.title)) {
                                     change(current.filter { it.meter != tile.meter })
                                 }
                             }
@@ -331,7 +335,7 @@ private val TileSize.label
 @Composable
 private fun TileFace(tile: Tile, shown: Shown, live: Live, edit: Boolean) {
     val large = tile.size.rows > 1
-    Column(Modifier.fillMaxSize().padding(14.dp, 10.dp)) {
+    Column(Modifier.fillMaxSize().padding(14.dp, 10.dp).together()) {
         Text(
             if (edit) stringResource(tile.meter.title) + " " else stringResource(tile.meter.title),
             Modifier.padding(end = if (edit) 88.dp else 0.dp), Fold.Quiet, maxLines = 1, overflow = TextOverflow.Ellipsis,
@@ -398,7 +402,8 @@ fun SpareMeters(sport: Sport, tiles: List<Tile>, onChange: (List<Tile>) -> Unit,
 @Composable
 fun ScoreKeys(workout: Workout, golden: Boolean) = Panel(stringResource(R.string.score)) {
     val score = remember(workout.rallies, golden) { score(workout.rallies, golden) }
-    Row(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly, Alignment.CenterVertically) {
+    val spoken = stringResource(R.string.score_spoken, score.points.first, score.points.second, score.games.first, score.games.second, setsText(score))
+    Row(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken }, Arrangement.SpaceEvenly, Alignment.CenterVertically) {
         Text(score.points.first, style = MaterialTheme.typography.displayLarge)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text("${score.games.first} – ${score.games.second}", style = MaterialTheme.typography.headlineMedium)
@@ -407,8 +412,8 @@ fun ScoreKeys(workout: Workout, golden: Boolean) = Panel(stringResource(R.string
         Text(score.points.second, style = MaterialTheme.typography.displayLarge)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        SecondaryButton(stringResource(R.string.point_us), { Recorder.rally(1) }, Modifier.weight(1f).height(72.dp))
-        SecondaryButton(stringResource(R.string.point_them), { Recorder.rally(2) }, Modifier.weight(1f).height(72.dp))
+        SecondaryButton(stringResource(R.string.point_us), { Recorder.rally(1) }, Modifier.weight(1f).heightIn(min = 72.dp))
+        SecondaryButton(stringResource(R.string.point_them), { Recorder.rally(2) }, Modifier.weight(1f).heightIn(min = 72.dp))
     }
     if (workout.rallies.isNotEmpty()) QuietButton(stringResource(R.string.undo), { Recorder.rally(null) })
 }
@@ -417,25 +422,28 @@ fun setsText(score: Score) = score.sets.joinToString("  ") { "${it.first}-${it.s
 
 /** Bars for a row of days or weeks. The last one is now. */
 @Composable
-fun Bars(values: List<Int?>, goal: Int? = null) = Canvas(Modifier.fillMaxWidth().height(110.dp)) {
-    val top = maxOf(values.maxOf { it ?: 0 }, goal ?: 0, 1).toFloat()
-    for (line in 0..4) {
-        val y = size.height * line / 4
-        drawLine(Fold.Rim, Offset(0f, y), Offset(size.width, y))
-    }
-    val step = size.width / values.size
-    values.forEachIndexed { index, value ->
-        if (value == null || value == 0) return@forEachIndexed
-        val height = size.height * value / top
-        drawRoundRect(
-            Fold.Bronze, Offset(index * step + step * 0.18f, size.height - height),
-            Size(step * 0.64f, height),
-            CornerRadius(3.dp.toPx()), alpha = if (index == values.lastIndex) 1f else 0.7f,
-        )
-    }
-    if (goal != null) {
-        val y = size.height * (1 - goal / top)
-        drawLine(Fold.Sand.copy(alpha = 0.6f), Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+fun Bars(values: List<Int?>, goal: Int? = null) {
+    val about = stringResource(R.string.bars_summary, values.joinToString { it?.toString() ?: "–" })
+    Canvas(Modifier.fillMaxWidth().height(110.dp).semantics { contentDescription = about }) {
+        val top = maxOf(values.maxOf { it ?: 0 }, goal ?: 0, 1).toFloat()
+        for (line in 0..4) {
+            val y = size.height * line / 4
+            drawLine(Fold.Rim, Offset(0f, y), Offset(size.width, y))
+        }
+        val step = size.width / values.size
+        values.forEachIndexed { index, value ->
+            if (value == null || value == 0) return@forEachIndexed
+            val height = size.height * value / top
+            drawRoundRect(
+                Fold.Bronze, Offset(index * step + step * 0.18f, size.height - height),
+                Size(step * 0.64f, height),
+                CornerRadius(3.dp.toPx()), alpha = if (index == values.lastIndex) 1f else 0.7f,
+            )
+        }
+        if (goal != null) {
+            val y = size.height * (1 - goal / top)
+            drawLine(Fold.Sand.copy(alpha = 0.6f), Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+        }
     }
 }
 
@@ -444,10 +452,11 @@ fun Bars(values: List<Int?>, goal: Int? = null) = Canvas(Modifier.fillMaxWidth()
 fun ZoneRows(zones: LongArray, limits: Limits) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
     val total = zones.sum().coerceAtLeast(1)
     zones.forEachIndexed { index, seconds ->
-        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        val zone = stringResource(R.string.zone_spoken, index + 1)
+        Row(Modifier.fillMaxWidth().together(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             val from = if (index == 0) 0 else limits.edges[index - 1]
-            Text("${index + 1}", style = MaterialTheme.typography.titleMedium)
-            Text(if (index == 0) "" else "$from+", Modifier.size(44.dp, 20.dp), Fold.Quiet, style = MaterialTheme.typography.bodySmall)
+            Text("${index + 1}", Modifier.semantics { contentDescription = zone }, style = MaterialTheme.typography.titleMedium)
+            Text(if (index == 0) "" else "$from+", Modifier.width(44.dp * letters()), Fold.Quiet, style = MaterialTheme.typography.bodySmall)
             Gauge(seconds / total.toFloat(), Modifier.weight(1f))
             Text(durationText(seconds), style = MaterialTheme.typography.bodySmall)
         }

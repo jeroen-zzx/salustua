@@ -443,4 +443,30 @@
         <item>Push-up</item>
         <item>Lunges</item>
     </string-array>
+    <string name="welcome">Welcome to Salustua</string>
+    <string name="welcome_what">All your training in one app</string>
+    <string name="welcome_how">Choose a sport, tap Start and go. Salustua keeps track of your time, distance, heart rate and segments, and shows afterwards how it went.</string>
+    <string name="welcome_yours">It stays yours</string>
+    <string name="welcome_yours_note">Your workouts are only on this phone, without an account. Maps, weather and passing on to Health Connect are off until you switch them on.</string>
+    <string name="welcome_medical">Salustua is not a medical device. Calories and power are sometimes estimates, and it says so when they are.</string>
+    <string name="welcome_devices">Heart rate, cadence and power</string>
+    <string name="welcome_devices_note">Salustua works with H59 bands, and with heart rate straps, cadence sensors and exercise bikes that follow the Bluetooth standard. You tick them on the Train page; there is no need to pair them in Android.</string>
+    <string name="welcome_allow">That needs access to nearby devices. With notifications you can also pause or stop a workout without opening the app.</string>
+    <string name="welcome_allowed">Access is arranged.</string>
+    <string name="welcome_without">No sensor?</string>
+    <string name="welcome_without_note">That works too. Outside, the phone measures your route and pace; the app only asks for your location at your first workout outside. Strength, tennis and padel you keep track of by hand.</string>
+    <string name="welcome_places">Where to find what</string>
+    <string name="about_train">Choose your sport, a plan if you like, and start.</string>
+    <string name="about_plans">Make intervals and strength routines.</string>
+    <string name="about_history">Everything you did, with your records.</string>
+    <string name="about_health">Your goal for the week, load and sleep.</string>
+    <string name="about_settings">Fill in your weight and year of birth under Profile: that makes calories and heart rate zones more accurate. This is also where you restore a backup or bring in workouts from other apps.</string>
+    <string name="skip">Skip</string>
+    <string name="next_page">Next</string>
+    <string name="begin">Begin</string>
+    <string name="page_of">Page %1$d of %2$d</string>
+    <string name="explanation">How it works</string>
+    <string name="bars_summary">Bar chart, from old to new: %1$s</string>
+    <string name="score_spoken">Points: us %1$s, them %2$s. Games: %3$d to %4$d. %5$s</string>
+    <string name="zone_spoken">Zone %1$d</string>
 </resources>

@@ -2,6 +2,11 @@
 
 package io.github.jeroenzzx.salustua
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.heading
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -11,6 +16,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -172,7 +178,7 @@ fun FoldTheme(content: @Composable () -> Unit) = MaterialTheme(
 fun Panel(title: String? = null, content: @Composable ColumnScope.() -> Unit) = Column(
     Modifier.fillMaxWidth().glass().padding(18.dp), Arrangement.spacedBy(12.dp),
 ) {
-    if (title != null) Text(title, style = MaterialTheme.typography.titleMedium)
+    if (title != null) Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
     CompositionLocalProvider(LocalOnGlass provides true) { content() }
 }
 
@@ -220,7 +226,7 @@ fun PrimaryButton(
     text: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true,
 ) = Box(
     modifier.heightIn(min = 54.dp).ring().then(if (enabled) Modifier.plate() else Modifier.slot(Fold.Radius))
-        .clip(Fold.Corner).clickable(enabled, role = Role.Button, onClick = onClick).padding(horizontal = 24.dp),
+        .clip(Fold.Corner).clickable(enabled, role = Role.Button, onClick = onClick).padding(horizontal = 24.dp, vertical = 8.dp),
     Alignment.Center,
 ) {
     Text(
@@ -292,6 +298,16 @@ fun ChoiceRow(title: String, chosen: Boolean, icon: ImageVector? = null, onClick
     Text(title, color = if (chosen) Fold.Sand else Fold.Quiet)
 }
 
+/** Read out as one thing, such as a label with its value. */
+fun Modifier.together() = semantics(mergeDescendants = true) {}
+
+/** Read out by itself when it appears or changes. */
+fun Modifier.announced() = semantics { liveRegion = LiveRegionMode.Polite }
+
+/** How much larger than usual the letters are, for what has a height of its own. */
+@Composable
+fun letters() = with(LocalDensity.current) { 14.sp.toDp() / 14.dp }
+
 /** A tap target with a name for whoever cannot see it. */
 fun Modifier.tapped(about: String, onClick: () -> Unit) =
     clickable(onClickLabel = about, role = Role.Button, onClick = onClick).semantics { contentDescription = about }
@@ -300,11 +316,11 @@ fun Modifier.tapped(about: String, onClick: () -> Unit) =
 @Composable
 fun Chip(text: String, chosen: Boolean, onClick: () -> Unit) = Box(
     Modifier.heightIn(min = 48.dp).ring().face().clip(Fold.Corner)
-        .selectable(chosen, role = Role.Button, onClick = onClick).padding(horizontal = 16.dp),
+        .selectable(chosen, role = Role.Button, onClick = onClick).padding(16.dp, 12.dp),
     Alignment.Center,
 ) {
     Text(text, style = MaterialTheme.typography.labelLarge, color = if (chosen) Fold.Sand else Fold.Quiet)
-    if (chosen) Box(Modifier.align(Alignment.BottomCenter).padding(bottom = 7.dp).size(22.dp, 2.dp).bronze(corner = 1.dp))
+    if (chosen) Box(Modifier.align(Alignment.BottomCenter).offset(y = 5.dp).size(22.dp, 2.dp).bronze(corner = 1.dp))
 }
 
 /** A thin groove filled with bronze as far as [part], from 0 to 1. */
@@ -316,8 +332,8 @@ fun Gauge(part: Float, modifier: Modifier = Modifier) = Box(modifier.fillMaxWidt
 /** A thin rail with a small upright pin, under its [label] and the value as [shown]. */
 @Composable
 fun Rail(label: String, value: Int, range: IntRange, shown: String = "$value", onChange: (Int) -> Unit) = Column {
-    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        Text(label)
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Text(label, Modifier.weight(1f))
         Text(shown, color = Fold.Quiet)
     }
     val length = range.last - range.first
@@ -328,7 +344,10 @@ fun Rail(label: String, value: Int, range: IntRange, shown: String = "$value", o
             state.value = it
             onChange(range.first + (it * length).roundToInt())
         },
-        modifier = Modifier.semantics { contentDescription = label },
+        modifier = Modifier.semantics {
+            contentDescription = label
+            stateDescription = shown
+        },
         thumb = { Box(Modifier.size(8.dp, 22.dp).pin(4.dp, upright = true)) },
         track = {
             Box(Modifier.fillMaxWidth().height(2.dp).background(Fold.Smoke, CircleShape)) {
@@ -463,7 +482,7 @@ private fun ColumnScope.Menu(tabs: List<Tab>, chosen: Int, onTab: (Int) -> Unit)
 @Composable
 fun Strip(title: String) =
     Row(Modifier.fillMaxWidth().glass(0.dp).padding(20.dp, 14.dp)) {
-        Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+        Text(title, Modifier.weight(1f).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
     }
 
 /**
@@ -484,14 +503,16 @@ fun Page(
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Column(Modifier.widthIn(max = widest).fillMaxWidth(), Arrangement.spacedBy(14.dp)) {
-            if (wide) Text(title, style = MaterialTheme.typography.headlineMedium)
+            if (wide) Text(title, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
             content()
         }
     }
     if (bottom != null) {
-        Row(
+        // On more lines when large letters would break the words.
+        FlowRow(
             Modifier.fillMaxWidth().navigationBarsPadding().padding(16.dp, 12.dp),
-            Arrangement.spacedBy(12.dp), content = bottom,
-        )
+            Arrangement.spacedBy(12.dp), Arrangement.spacedBy(8.dp),
+            maxItemsInEachRow = if (wide || letters() < 1.3f) Int.MAX_VALUE else 2,
+        ) { bottom() }
     }
 }

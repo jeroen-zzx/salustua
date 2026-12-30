@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -111,9 +112,10 @@ fun LookSettings() = Panel(stringResource(R.string.look_title)) {
             Tenths(R.string.look_sideways, look.sideways, 0..20) { looks.change(looks.look.copy(sideways = it)) }
             Tenths(R.string.look_forward, look.forward, 0..20) { looks.change(looks.look.copy(forward = it)) }
             Text(stringResource(R.string.look_line))
-            Row(Modifier.fillMaxWidth()) {
+            val large = letters() >= 1.3f
+            FlowRow(Modifier.fillMaxWidth(), if (large) Arrangement.spacedBy(24.dp) else Arrangement.Start) {
                 Line.entries.forEach { line ->
-                    Shape(stringResource(line.title), look.line == line, Modifier.weight(1f)) { looks.change(looks.look.copy(line = line)) }
+                    Shape(stringResource(line.title), look.line == line, if (large) Modifier else Modifier.weight(1f)) { looks.change(looks.look.copy(line = line)) }
                 }
             }
         }

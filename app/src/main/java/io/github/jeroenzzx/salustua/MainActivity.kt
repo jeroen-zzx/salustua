@@ -1,5 +1,6 @@
 package io.github.jeroenzzx.salustua
 
+import androidx.compose.runtime.remember
 import android.content.res.Configuration
 import android.graphics.Color
 import android.os.Bundle
@@ -77,7 +78,7 @@ class PrivacyActivity : ComponentActivity() {
     }
 }
 
-private val Tabs = listOf(
+val Tabs = listOf(
     Tab(R.string.train, Icons.Pulse),
     Tab(R.string.plans, Icons.List),
     Tab(R.string.history, Icons.Bars),
@@ -122,6 +123,13 @@ private fun Screens() {
     }
     // A workout that is running stays within reach, so stopping it never waits for a fingerprint.
     if (app.settings.lock && !Lock.open) return LockScreen()
+    var welcomed by remember { mutableStateOf(app.settings.welcomed || workouts.isNotEmpty()) }
+    if (!welcomed) return Shell(emptyList(), 0, {}) {
+        WelcomeScreen {
+            app.settings.welcomed = true
+            welcomed = true
+        }
+    }
     BackHandler(enabled = open != null || tab != 0) { if (open != null) back() else tab = 0 }
     Shell(Tabs, tab, {
         tab = it

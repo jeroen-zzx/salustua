@@ -116,6 +116,11 @@ class Settings(private val app: Context) {
 
     fun chosenPlan(sport: Sport, name: String?) = prefs.edit { putString("chosen-${sport.name}", name) }
 
+    /** Whether the explanation at the first start was seen. Whoever set something before there was one needs none. */
+    var welcomed: Boolean
+        get() = prefs.all.isNotEmpty()
+        set(value) = prefs.edit { putBoolean("welcomed", value) }
+
     /** Whether a band vibrates along with the phone. */
     var buzzBand: Boolean
         get() = flag("buzzBand", true)
