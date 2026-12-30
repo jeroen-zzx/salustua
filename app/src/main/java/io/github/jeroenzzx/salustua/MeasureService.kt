@@ -34,6 +34,9 @@ class MeasureService : Service() {
     private var restedAfter = 0L
     private var still = false
     private var musicWaits = false
+    private var lookedAt = 0L
+    private val turns = Turns()
+    private val heartWatch = HeartWatch()
     private var wakeLock: PowerManager.WakeLock? = null
     private val handler = Handler(Looper.getMainLooper())
 
@@ -53,6 +56,10 @@ class MeasureService : Service() {
             val now = System.currentTimeMillis()
             tell(live, now)
             holdMusic(live)
+            if (now - lookedAt >= 1_000) {
+                lookedAt = now
+                along(live, now)
+            }
             val speaks = app.settings.speakTimer(live.workout.sport)
             if (live.plan != plan) {
                 plan = live.plan
@@ -75,6 +82,57 @@ class MeasureService : Service() {
             }
         }
     }
+
+    /** The news every so many kilometres or minutes, and a word when the heart rate or GPS needs one. */
+    private fun along(live: Live, now: Long) {
+        val sport = live.workout.sport
+        val settings = app.settings
+        if (live.pausedAt == null && run?.stoppedComing(now) == true) {
+            buzz(3)
+            if (settings.speakSplits(sport)) voice.say(getString(R.string.said_no_gps))
+        }
+        if (live.pausedAt != null) return heartWatch.reset()
+        val moved = live.moved(now)
+        val beats = live.steadyHeartRate(now)
+        val guard = settings.guard(sport)
+        // A plan with hard and easy steps goes outside any limits, and says itself what to do.
+        if (guard.on && live.plan == null && beats != null) when (heartWatch.feed(now, beats, moved, guard)) {
+            Warning.TOO_HIGH -> warn(2, R.string.said_too_high, beats)
+            Warning.TOO_LOW -> warn(1, R.string.said_too_low, beats)
+            Warning.FINE -> voice.say(getString(R.string.said_fine, beats))
+            null -> Unit
+        } else {
+            heartWatch.reset()
+        }
+        if (!settings.speakSplits(sport)) return
+        val talk = settings.talk(sport)
+        val soFar = live.until(now)
+        val metres = if (talk.every.metres > 0 || talk.said.any { it != Said.TIME && it != Said.HEART }) soFar.metres ?: 0 else 0
+        val count = turns.due(talk.every, metres, moved / 1000) ?: return
+        val news = talk.said.mapNotNull { news(it, soFar, metres, moved / 1000, talk.every.metres * count, talk.every.metres, beats) }
+        if (news.isNotEmpty()) voice.say(news.joinToString(". "))
+    }
+
+    private fun warn(times: Int, text: Int, beats: Int) {
+        buzz(times)
+        voice.say(getString(text, beats))
+    }
+
+    /** [far] and [step] are the round distance that was just reached and how far that is from the one before, or 0. */
+    private fun news(said: Said, workout: Workout, metres: Int, seconds: Long, far: Int, step: Int, beats: Int?): String? = when (said) {
+        Said.DISTANCE -> getString(R.string.kilometres_spoken, if (far > 0) kilosText(far / 1000.0) else "%.1f".format(metres / 1000.0))
+        Said.SPLIT -> if (step == 0) null else workout.lastStretch(far, step)?.let {
+            if (step == 1000) getString(R.string.said_last_one, spoken(it.toInt()))
+            else getString(R.string.said_last, if (step < 1000) getString(R.string.metres_spoken, step) else getString(R.string.kilometres_spoken, kilosText(step / 1000.0)), spoken(it.toInt()))
+        }
+        Said.PACE -> pace(metres, seconds)?.takeIf { it < 3600 }?.let { getString(R.string.said_pace, spoken(it)) }
+        Said.SPEED -> if (metres < 50 || seconds == 0L) null else getString(R.string.said_speed, metres * 3.6 / seconds)
+        Said.TIME -> getString(R.string.said_time_now, spoken(seconds.toInt()))
+        Said.HEART -> beats?.let { getString(R.string.said_heart, it) }
+    }
+
+    /** Over ten seconds, since a single beat says little. */
+    private fun Live.steadyHeartRate(now: Long) = workout.heartRate.takeLast(30).filter { now - it.at < 10_000 }.average()
 
     /** On the phone, and a number of [times] on the band. */
     private fun buzz(times: Int) {
@@ -114,8 +172,10 @@ class MeasureService : Service() {
     }
 
     private fun spoken(seconds: Int): String = listOfNotNull(
-        (seconds / 60).takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.minutes_spoken, it, it) },
-        (seconds % 60).takeIf { it > 0 }?.let { getString(R.string.seconds_spoken, it) },
+        (seconds / 3600).takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.hours_spoken, it, it) },
+        (seconds / 60 % 60).takeIf { it > 0 }?.let { resources.getQuantityString(R.plurals.minutes_spoken, it, it) },
+        // Nobody waits for the seconds after an hour.
+        (seconds % 60).takeIf { it > 0 && seconds < 3600 }?.let { getString(R.string.seconds_spoken, it) },
     ).joinToString(" ")
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -145,7 +205,7 @@ class MeasureService : Service() {
         links = Recorder.chosen.map { SensorLink(this, it) }
         links?.forEach(SensorLink::open)
         if (Recorder.missing.isNotEmpty()) lookFor(Recorder.missing)
-        if (sport.gps && mayLocate()) run = RunSensors(this, sport, voice).apply { open() }
+        if (sport.gps && mayLocate()) run = RunSensors(this, sport).apply { open() }
         handler.postDelayed(keepDraft, 30_000)
         handler.post(keepTime)
         if (intent?.getBooleanExtra(DEMO, false) == true && BuildConfig.DEBUG) demo()

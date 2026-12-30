@@ -1,5 +1,6 @@
 package io.github.jeroenzzx.salustua
 
+import androidx.compose.runtime.key
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -19,12 +20,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 fun SportSettings(sport: Sport) {
     val settings = LocalContext.current.app.settings
     HeartSettings(sport)
+    if (sport != Sport.STRENGTH) GuardSettings(sport)
     if (sport.phases) Panel(stringResource(R.string.at_change)) { ChangeFlags(sport) }
     if (sport.gps) Panel(stringResource(R.string.outside)) {
         Flag(R.string.auto_pause, settings.autoPause(sport)) { settings.autoPause(sport, it) }
-        Hairline()
-        Flag(R.string.speak_splits, settings.speakSplits(sport)) { settings.speakSplits(sport, it) }
     }
+    if (saidFor(sport).isNotEmpty()) TalkSettings(sport)
     when (sport) {
         Sport.PADEL -> Panel(stringResource(R.string.score)) {
             Flag(R.string.golden_point, settings.goldenPoint) { settings.goldenPoint = it }
@@ -65,6 +66,87 @@ fun SportSettings(sport: Sport) {
     }
     PlaylistSettings(sport)
 }
+
+/** What is said along the way, and how often. */
+@Composable
+private fun TalkSettings(sport: Sport) = Panel(stringResource(R.string.along)) {
+    val settings = LocalContext.current.app.settings
+    var on by remember { mutableStateOf(settings.speakSplits(sport)) }
+    var talk by remember { mutableStateOf(settings.talk(sport)) }
+    fun change(new: Talk) {
+        talk = new
+        settings.talk(sport, new)
+    }
+    ToggleRow(stringResource(R.string.speak_along), on) {
+        on = it
+        settings.speakSplits(sport, it)
+    }
+    if (!on) return@Panel
+    Text(stringResource(R.string.every), color = Fold.Quiet)
+    Loose {
+        everyFor(sport).forEach { every ->
+            val text = if (every.metres >= 1000) "${every.metres / 1000} km" else if (every.metres > 0) distanceText(every.metres)
+            else stringResource(R.string.minutes_short, every.minutes)
+            Chip(text, talk.every == every) { change(talk.copy(every = every)) }
+        }
+    }
+    Hairline()
+    saidFor(sport).forEach { said ->
+        // The last kilometre is only told at the end of one.
+        if (said == Said.SPLIT && talk.every.metres == 0) return@forEach
+        ToggleRow(stringResource(said.title), said in talk.said) {
+            // Always in the same order, however they were chosen.
+            change(talk.copy(said = Said.entries.filterTo(LinkedHashSet()) { other -> if (other == said) it else other in talk.said }))
+        }
+    }
+}
+
+/** Warnings for whoever trains by heart rate. */
+@Composable
+private fun GuardSettings(sport: Sport) = Panel(stringResource(R.string.guard)) {
+    val app = LocalContext.current.app
+    var guard by remember { mutableStateOf(app.settings.guard(sport)) }
+    var round by remember { mutableIntStateOf(0) }
+    val all by app.limits.collectAsStateWithLifecycle()
+    fun change(new: Guard) {
+        guard = new
+        app.settings.guard(sport, new)
+    }
+    ToggleRow(stringResource(R.string.guard_on), guard.on, stringResource(R.string.guard_note)) {
+        val limits = all[sport]
+        val first = guard.low == 0 && guard.high == 0
+        change(if (first) guard.copy(on = it, low = limits?.edges?.first() ?: 120, high = limits?.low ?: 150) else guard.copy(on = it))
+        round++
+    }
+    if (!guard.on) return@Panel
+    all[sport]?.let { limits ->
+        val easy = Guard(true, limits.edges.first(), limits.low - 1)
+        val middle = Guard(true, limits.low, limits.high - 1)
+        val hard = Guard(true, limits.high, 0)
+        Loose {
+            listOf(R.string.effort_easy to easy, R.string.effort_steady to middle, R.string.effort_fast to hard).forEach { (title, choice) ->
+                Chip(stringResource(title), guard == choice) {
+                    change(choice)
+                    round++
+                }
+            }
+        }
+    }
+    // The ends of the sliders mean that there is no limit on that side.
+    val none = stringResource(R.string.guard_none)
+    key(round) {
+        val range = GUARD_LOWEST - 1..GUARD_HIGHEST + 1
+        Rail(stringResource(R.string.guard_low), guard.low.takeIf { it > 0 } ?: range.first, range, if (guard.low > 0) "${guard.low}" else none) {
+            change(guard.copy(low = if (it == range.first) 0 else it.coerceAtMost((if (guard.high > 0) guard.high else GUARD_HIGHEST) - 5)))
+        }
+        Rail(stringResource(R.string.guard_high), guard.high.takeIf { it > 0 } ?: range.last, range, if (guard.high > 0) "${guard.high}" else none) {
+            change(guard.copy(high = if (it == range.last) 0 else it.coerceAtLeast(maxOf(guard.low + 5, GUARD_LOWEST))))
+        }
+    }
+}
+
+private const val GUARD_LOWEST = 80
+private const val GUARD_HIGHEST = 210
 
 /** A switch that keeps its own place. */
 @Composable

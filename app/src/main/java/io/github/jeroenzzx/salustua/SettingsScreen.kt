@@ -30,7 +30,7 @@ import java.time.LocalDate
 
 /** The parts of the settings that are not about a sport. */
 private enum class General(val title: Int) {
-    PROFILE(R.string.profile), SHARING(R.string.health_title), PRIVACY(R.string.privacy_title), MEDIA(R.string.media_title), LOOK(R.string.look_title), BACKUP(R.string.moving), LOG(R.string.log), EXPLAIN(R.string.explanation)
+    PROFILE(R.string.profile), SHARING(R.string.health_title), BACKGROUND(R.string.background), PRIVACY(R.string.privacy_title), MEDIA(R.string.media_title), LOOK(R.string.look_title), BACKUP(R.string.moving), LOG(R.string.log), EXPLAIN(R.string.explanation)
 }
 
 /** Unfolded, something is always open on the right. */
@@ -68,6 +68,7 @@ fun SettingsScreen(part: String?, onPart: (String?) -> Unit) {
         if (sport != null) SportSettings(sport) else when (general) {
             General.PROFILE -> ProfileSettings()
             General.SHARING -> Sharing()
+            General.BACKGROUND -> BackgroundSettings()
             General.PRIVACY -> Panel {
                 val settings = LocalContext.current.app.settings
                 LockRow()

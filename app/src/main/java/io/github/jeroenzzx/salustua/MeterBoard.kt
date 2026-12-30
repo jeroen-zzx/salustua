@@ -1,5 +1,10 @@
 package io.github.jeroenzzx.salustua
 
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.drawText
+import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.animation.core.animateIntOffsetAsState
@@ -424,12 +429,9 @@ fun setsText(score: Score) = score.sets.joinToString("  ") { "${it.first}-${it.s
 @Composable
 fun Bars(values: List<Int?>, goal: Int? = null) {
     val about = stringResource(R.string.bars_summary, values.joinToString { it?.toString() ?: "–" })
-    Canvas(Modifier.fillMaxWidth().height(110.dp).semantics { contentDescription = about }) {
-        val top = maxOf(values.maxOf { it ?: 0 }, goal ?: 0, 1).toFloat()
-        for (line in 0..4) {
-            val y = size.height * line / 4
-            drawLine(Fold.Rim, Offset(0f, y), Offset(size.width, y))
-        }
+    val marks = scale(0, maxOf(values.maxOf { it ?: 0 }, goal ?: 0), 5)
+    Graph(marks.map { "$it" }, 120.dp, emptyList(), about) {
+        val top = marks.last().toFloat()
         val step = size.width / values.size
         values.forEachIndexed { index, value ->
             if (value == null || value == 0) return@forEachIndexed
@@ -443,6 +445,42 @@ fun Bars(values: List<Int?>, goal: Int? = null) {
         if (goal != null) {
             val y = size.height * (1 - goal / top)
             drawLine(Fold.Sand.copy(alpha = 0.6f), Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
+        }
+    }
+}
+
+/**
+ * Room to draw in, with the values of the lines that lie across it on the left, from low to high, and [below] what goes
+ * from left to right. A screen reader only says what it is [about], since the summary already told the rest.
+ */
+@Composable
+fun Graph(marks: List<String>, height: Dp, below: List<String>, about: String = "", draw: DrawScope.() -> Unit) {
+    val measurer = rememberTextMeasurer()
+    val style = MaterialTheme.typography.bodySmall.copy(color = Fold.Quiet)
+    val density = LocalDensity.current
+    val words = remember(marks, style, density) { marks.map { measurer.measure(it, style, maxLines = 1) } }
+    val room = with(density) { words.maxOf { it.size.width }.toDp() } + 10.dp
+    val half = with(density) { words.maxOf { it.size.height }.toDp() } / 2
+    // Large letters get higher lines, so the values never touch.
+    val high = maxOf(height, half * 2.2f * marks.size)
+    Column(Modifier.clearAndSetSemantics { if (about.isNotEmpty()) contentDescription = about }) {
+        Canvas(Modifier.fillMaxWidth().height(high + half * 2)) {
+            val left = room.toPx()
+            val edge = half.toPx()
+            inset(left, edge, 0f, edge) {
+                marks.indices.forEach {
+                    val y = size.height * (1 - it / marks.lastIndex.toFloat())
+                    drawLine(Fold.Rim, Offset(0f, y), Offset(size.width, y))
+                }
+                draw()
+            }
+            words.forEachIndexed { index, word ->
+                val y = edge + (size.height - 2 * edge) * (1 - index / marks.lastIndex.toFloat())
+                drawText(word, topLeft = Offset(left - 10.dp.toPx() - word.size.width, y - word.size.height / 2f))
+            }
+        }
+        if (below.isNotEmpty()) Row(Modifier.fillMaxWidth().padding(start = room), Arrangement.SpaceBetween) {
+            below.forEach { Text(it, style = style) }
         }
     }
 }

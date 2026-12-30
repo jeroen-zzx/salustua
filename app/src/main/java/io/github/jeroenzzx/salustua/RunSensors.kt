@@ -16,26 +16,25 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** Position, air pressure and the voice while running. Everything happens on the main thread. */
-class RunSensors(private val context: Context, private val sport: Sport, private val voice: Voice) : LocationListener, SensorEventListener {
+class RunSensors(private val context: Context, private val sport: Sport) : LocationListener, SensorEventListener {
     private val app = context.app
     private val locations = context.getSystemService(LocationManager::class.java)
     private val sensors = context.getSystemService(SensorManager::class.java)
     private val barometer: Sensor? = sensors.getDefaultSensor(Sensor.TYPE_PRESSURE)
     private val autoPause = AutoPause()
     private var pressure: Float? = null
-    private var spoken = 0
+    private var lastFix = 0L
+    private var quiet = false
     private var fixes = 0
     private var offsets = 0
     private var weatherAsked = false
     private var closed = false
 
-    /** A minute of news every kilometre would be too much on a bike. */
-    private val spokenStep = if (sport == Sport.CYCLING) 5 else 1
     private val fastest = if (sport == Sport.CYCLING) 30.0 else 12.5
 
     @SuppressLint("MissingPermission") // The start button asks for it, and the service checks it.
     fun open() {
-        Recorder.log("Barometer: ${barometer?.name}")
+        Recorder.log("Barometer: ${barometer?.name}, ${context.powerState()}")
         barometer?.let { sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
         if (LocationManager.GPS_PROVIDER in locations.allProviders) {
             locations.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1_000, 0f, this, Looper.getMainLooper())
@@ -65,6 +64,10 @@ class RunSensors(private val context: Context, private val sport: Sport, private
 
     override fun onLocationChanged(location: Location) {
         fixes++
+        val at = System.currentTimeMillis()
+        if (quiet) Recorder.log("Places again after ${(at - lastFix) / 1000} s")
+        lastFix = at
+        quiet = false
         val live = Recorder.live.value?.takeIf { it.running } ?: return
         Recorder.place(if (location.accuracy <= 25) PlaceState.GOOD else PlaceState.VAGUE)
         val now = System.currentTimeMillis()
@@ -95,7 +98,6 @@ class RunSensors(private val context: Context, private val sport: Sport, private
         if (!acceptable(live.workout.track.lastOrNull(), point, location.accuracy, fastest)) return
         Recorder.point(point, barometer != null)
         weather(point)
-        speak()
     }
 
     /** GPS measures from an ellipsoid, which lies some forty metres off sea level in the Netherlands. */
@@ -125,19 +127,15 @@ class RunSensors(private val context: Context, private val sport: Sport, private
         }
     }
 
-    private fun speak() {
-        if (!app.settings.speakSplits(sport)) return
-        val workout = Recorder.live.value?.workout ?: return
-        val kilometres = workout.covered().last().toInt() / 1000
-        if (kilometres < spoken + spokenStep) return
-        spoken = kilometres
-        val seconds = workout.splits()[kilometres - 1].seconds.toInt()
-        val average = workout.metres?.let { it * 3.6 / workout.copy(end = System.currentTimeMillis()).seconds.coerceAtLeast(1) }
-        val text = if (sport == Sport.CYCLING) {
-            context.getString(R.string.spoken_speed, kilometres, average)
-        } else {
-            context.getString(R.string.spoken_split, kilometres, seconds / 60, seconds % 60)
-        }
-        voice.say(text)
+    /**
+     * Whether places still come in. Android can hold them back, for instance to save the battery with the screen off, and
+     * then it is better to know that during the run than after it. True when they just stayed away for half a minute.
+     */
+    fun stoppedComing(now: Long): Boolean {
+        if (lastFix == 0L || now - lastFix < 30_000 || quiet) return false
+        quiet = true
+        Recorder.log("No place for half a minute: ${context.powerState()}")
+        Recorder.place(PlaceState.SEARCHING)
+        return true
     }
 }

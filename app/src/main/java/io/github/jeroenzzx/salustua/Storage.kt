@@ -193,7 +193,21 @@ class Settings(private val app: Context) {
 
     fun autoPause(sport: Sport, on: Boolean) = set("autoPause", sport, on)
 
-    fun speakSplits(sport: Sport) = flag("speakSplits", sport)
+    /** Whether something is said along the way. Inside, that started out as off. */
+    fun speakSplits(sport: Sport) = flag("speakSplits-${sport.name}", sport.gps && flag("speakSplits", true))
+
+    fun talk(sport: Sport) = Talk.from(text("talk-${sport.name}"), sport)
+
+    fun talk(sport: Sport, talk: Talk) = prefs.edit { putString("talk-${sport.name}", talk.asText()) }
+
+    fun guard(sport: Sport) = Guard.from(text("guard-${sport.name}"))
+
+    fun guard(sport: Sport, guard: Guard) = prefs.edit { putString("guard-${sport.name}", guard.asText()) }
+
+    /** The question about using the battery was put off. */
+    var batteryLater: Boolean
+        get() = flag("batteryLater", false)
+        set(value) = prefs.edit { putBoolean("batteryLater", value) }
 
     fun speakSplits(sport: Sport, on: Boolean) = set("speakSplits", sport, on)
 
@@ -289,7 +303,7 @@ class Settings(private val app: Context) {
 
     private companion object {
         val FLAGS = Regex("(shareRowingDistance|goldenPoint|buzzBand|musicKeys|pauseMusic|smallWindow|(autoPause|speakSplits|speakTimer)(-[A-Z]+)?)")
-        val MOVES = Regex("(${FLAGS.pattern}|goalMinutes|goalWorkouts|restSeconds|lastSport|routines|plans|(heart|plan|music|apps)-[A-Z]+|meters-[A-Z]+-(true|false))")
+        val MOVES = Regex("(${FLAGS.pattern}|goalMinutes|goalWorkouts|restSeconds|lastSport|routines|plans|(heart|plan|music|apps|talk|guard)-[A-Z]+|meters-[A-Z]+-(true|false))")
     }
 
     private fun number(name: String) = prefs.getString(name, null)?.toDoubleOrNull()

@@ -106,6 +106,13 @@ fun TrainScreen(onEnterRowing: () -> Unit) = Page(stringResource(R.string.train)
     SecondaryButton(stringResource(R.string.enter_rowing), onEnterRowing)
 }
 
+@Composable
+fun Guard.text() = when {
+    low == 0 -> stringResource(R.string.guard_under, high)
+    high == 0 -> stringResource(R.string.guard_over, low)
+    else -> stringResource(R.string.guard_between, low, high)
+}
+
 val RECORDED = Sport.entries - Sport.OTHER
 
 val Sport.icon
@@ -190,6 +197,14 @@ private fun StartWorkout() {
                 }
             }
         }
+        var guard by remember(sport) { mutableStateOf(settings.guard(sport)) }
+        if (sport != Sport.STRENGTH && (guard.low > 0 || guard.high > 0)) {
+            Hairline()
+            ToggleRow(stringResource(R.string.guard_on), guard.on, guard.text()) {
+                guard = guard.copy(on = it)
+                settings.guard(sport, guard)
+            }
+        }
         if (refused) Text(stringResource(R.string.place_refused), color = MaterialTheme.colorScheme.error)
         PrimaryButton(
             stringResource(R.string.start),
@@ -206,6 +221,8 @@ private fun StartWorkout() {
         )
         if (BuildConfig.DEBUG) QuietButton("Demo", { start(demo = true) })
     }
+
+    if (sport.gps) BackgroundNotice()
 
     Panel(stringResource(R.string.sensors)) {
         val ready = found.count { it.device.address in chosen }

@@ -405,6 +405,9 @@ object Icons {
     val Sliders = lines("M21 5h-7M10 5H3M21 12h-9M8 12H3M21 19h-5M12 19H3M14 2v6M8 9v6M16 16v6")
 }
 
+/** The menu beside a page on the unfolded screen, the same in all apps: five keys of 48 dp fit under it. */
+private val SIDE = 264.dp
+
 data class Tab(val title: Int, val icon: ImageVector)
 
 /** Real frosting: what scrolls past below shows through, blurred. */
@@ -415,13 +418,13 @@ private val DockGlass = HazeBlurStyle {
 }
 
 @Composable
-private fun Dock(tabs: List<Tab>, chosen: Int, behind: HazeState, modifier: Modifier, onTab: (Int) -> Unit) = Row(
+private fun Dock(tabs: List<Tab>, chosen: Int, behind: HazeState, modifier: Modifier, key: Dp = 54.dp, onTab: (Int) -> Unit) = Row(
     modifier.clip(Fold.Corner).hazeBlur(HazeInput.Sources(behind), DockGlass).glass(clear = 0.8f)
-        .padding(horizontal = 6.dp),
+        .padding(horizontal = 5.dp),
 ) {
     tabs.forEachIndexed { index, tab ->
         Column(
-            Modifier.ring((-4).dp).selectable(index == chosen, role = Role.Tab) { onTab(index) }.size(54.dp, 54.dp),
+            Modifier.ring((-4).dp).selectable(index == chosen, role = Role.Tab) { onTab(index) }.size(key, 54.dp),
             Arrangement.Center, Alignment.CenterHorizontally,
         ) {
             Icon(tab.icon, stringResource(tab.title), Modifier.size(20.dp), if (index == chosen) Fold.Sand else Fold.Quiet)
@@ -447,12 +450,12 @@ fun Shell(
         Row(Modifier.fillMaxSize().windowInsetsPadding(sides)) {
             if (tabs.isNotEmpty()) {
                 Column(
-                    Modifier.width(314.dp).fillMaxHeight().navigationBarsPadding().padding(start = 14.dp, top = 14.dp, bottom = 14.dp),
+                    Modifier.width(SIDE).fillMaxHeight().navigationBarsPadding().padding(start = 14.dp, top = 14.dp, bottom = 14.dp),
                     Arrangement.spacedBy(12.dp),
                 ) {
                     // Two sheets of glass beside each other, never one on the other.
                     Column(Modifier.weight(1f).fillMaxWidth().glass()) { if (side != null) side() else Menu(tabs, chosen, onTab) }
-                    if (side != null) Dock(tabs, chosen, behind, Modifier.align(Alignment.CenterHorizontally), onTab)
+                    if (side != null) Dock(tabs, chosen, behind, Modifier.align(Alignment.CenterHorizontally), 48.dp, onTab)
                 }
             }
             Box(Modifier.weight(1f)) { content() }
@@ -463,7 +466,7 @@ fun Shell(
             if (tabs.isNotEmpty()) {
                 Dock(
                     tabs, chosen, behind,
-                    Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp), onTab,
+                    Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = 14.dp), onTab = onTab,
                 )
             }
         }

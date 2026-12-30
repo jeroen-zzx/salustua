@@ -60,6 +60,9 @@ Needs Android 14 or later. In English and Dutch.
 - Segments by one key, also from the notification, and names for them from warming up to cooling down if you like.
 - Plans that vibrate and speak at every step. An H59 band can vibrate along (new, and not yet proven on every band).
 - Sets, repetitions and weights, freely or along your own days of training.
+- A voice that tells what you choose, every so many kilometres or minutes: distance, pace, speed, time and heart rate.
+- Training by heart rate: a warning when it gets too high or too low.
+- Goes on with the screen off, and says so when the phone stops GPS to save its battery.
 - Score keeping for tennis and padel.
 - Keys for the music or podcast of any app, and a video app next to it or a small window on top of it.
 - Pausing by itself outside, and pausing or stopping from the notification.

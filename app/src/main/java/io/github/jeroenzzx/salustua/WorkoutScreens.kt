@@ -362,7 +362,7 @@ fun WorkoutScreen(workout: Workout, onBack: () -> Unit) = Page(stringResource(wo
     if (mine != null && workout.heartRate.isNotEmpty()) {
         Panel(stringResource(R.string.zones)) { ZoneRows(remember(workout, mine) { workout.zones(mine) }, mine) }
     }
-    Chart(R.string.speed_kmh, remember(workout) { workout.speed.map { it.copy(value = (it.value / 10.0).roundToInt()) } }, workout)
+    Chart(R.string.speed_kmh, workout.speed, workout, tenths = true)
     Chart(R.string.power_watts, workout.power, workout)
     Chart(R.string.cadence, workout.cadence, workout)
     Chart(R.string.altitude, remember(workout) { workout.track.mapNotNull { p -> p.alt?.let { Reading(p.at, it.roundToInt()) } } }, workout)
@@ -487,50 +487,42 @@ private fun Fact(title: Int, value: String?) {
     }
 }
 
-/** A line over the length of the workout, broken where the sensor was silent for more than fifteen seconds. */
+/**
+ * A line over the length of the workout, broken where the sensor was silent for more than fifteen seconds. With [tenths]
+ * the readings are ten times what they mean.
+ */
 @Composable
-private fun Chart(title: Int, readings: List<Reading>, workout: Workout) {
+private fun Chart(title: Int, readings: List<Reading>, workout: Workout, tenths: Boolean = false) {
     val average = readings.average() ?: return
     val low = readings.minOf { it.value }
     val high = readings.maxOf { it.value }
+    fun text(value: Int) = if (tenths) tenths(value) else "$value"
+    val marks = remember(low, high) { scale(low, high, if (tenths) 20 else 10) }
     Panel(stringResource(title)) {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.chart_summary, average, low, high))
-            Canvas(Modifier.fillMaxWidth().height(140.dp)) {
-                val time = (workout.end - workout.start).coerceAtLeast(1).toFloat()
-                val range = (high - low).coerceAtLeast(10).toFloat()
-                val path = Path()
-                var before: Reading? = null
-                readings.forEach { reading ->
-                    val x = (reading.at - workout.start) / time * size.width
-                    val y = size.height - (reading.value - low) / range * size.height
-                    val last = before
-                    if (last == null || reading.at - last.at > 15_000) {
-                        path.moveTo(x, y)
-                    } else {
-                        path.lineTo(x, y)
-                    }
-                    before = reading
-                }
-                for (line in 0..4) {
-                    val y = size.height * line / 4
-                    drawLine(Fold.Rim, Offset(0f, y), Offset(size.width, y))
-                }
-                for (line in 0..6) {
-                    val x = size.width * line / 6
-                    drawLine(Fold.Rim, Offset(x, 0f), Offset(x, size.height))
-                }
-                // A line where a new phase began.
-                workout.marks.forEach {
-                    val x = (it.at - workout.start) / time * size.width
-                    drawLine(Fold.Sand.copy(alpha = 0.35f), Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
-                }
-                drawPath(path, Fold.Bronze, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
+        Text(stringResource(R.string.chart_summary, text(average), text(low), text(high)))
+        val length = (workout.end - workout.start) / 1000
+        Graph(marks.map { if (tenths && marks.all { mark -> mark % 10 == 0 }) "${it / 10}" else text(it) }, 160.dp, listOf(0, length / 2, length).map(::durationText)) {
+            val time = (workout.end - workout.start).coerceAtLeast(1).toFloat()
+            val range = (marks.last() - marks.first()).toFloat()
+            val path = Path()
+            var before: Reading? = null
+            readings.forEach { reading ->
+                val x = (reading.at - workout.start) / time * size.width
+                val y = size.height * (1 - (reading.value - marks.first()) / range)
+                val last = before
+                if (last == null || reading.at - last.at > 15_000) path.moveTo(x, y) else path.lineTo(x, y)
+                before = reading
             }
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
-                Text("0:00", style = MaterialTheme.typography.bodySmall)
-                Text(durationText((workout.end - workout.start) / 1000), style = MaterialTheme.typography.bodySmall)
+            for (line in 0..4) {
+                val x = size.width * line / 4
+                drawLine(Fold.Rim, Offset(x, 0f), Offset(x, size.height))
             }
+            // A line where a new phase began.
+            workout.marks.forEach {
+                val x = (it.at - workout.start) / time * size.width
+                drawLine(Fold.Sand.copy(alpha = 0.35f), Offset(x, 0f), Offset(x, size.height), 1.dp.toPx())
+            }
+            drawPath(path, Fold.Bronze, style = Stroke(2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round))
         }
     }
 }

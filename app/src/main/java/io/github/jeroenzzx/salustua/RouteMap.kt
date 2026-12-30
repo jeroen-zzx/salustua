@@ -62,7 +62,7 @@ private val Night = ColorFilter.colorMatrix(
 fun RouteMap(track: List<Point>, pauses: List<Pause>) {
     if (track.size < 2) return
     val context = LocalContext.current
-    val online = remember { context.app.settings.online }
+    var online by remember { mutableStateOf(context.app.settings.online) }
     val density = LocalDensity.current.density
     var size by remember { mutableStateOf(IntSize.Zero) }
     val tiles = remember { mutableStateMapOf<Triple<Int, Int, Int>, Bitmap>() }
@@ -154,5 +154,18 @@ fun RouteMap(track: List<Point>, pauses: List<Pause>) {
         drawCircle(Fold.Obsidian, 6.dp.toPx(), spot(track.last()))
         drawCircle(Fold.Sand, 4.dp.toPx(), spot(track.last()))
     }
-    if (online) Text("© OpenStreetMap", style = MaterialTheme.typography.bodySmall, color = Fold.Quiet)
+    if (online) {
+        Text("© OpenStreetMap", style = MaterialTheme.typography.bodySmall, color = Fold.Quiet)
+        return
+    }
+    var ask by remember { mutableStateOf(false) }
+    if (ask) Text(stringResource(R.string.online_note), color = Fold.Quiet)
+    QuietButton(stringResource(if (ask) R.string.map_on else R.string.map_show), {
+        if (ask) {
+            context.app.settings.online = true
+            online = true
+        } else {
+            ask = true
+        }
+    })
 }
