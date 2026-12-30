@@ -1,40 +1,86 @@
-# Salustua
+<h1 align="center">Salustua</h1>
 
-An open source sports app for Android, in the making. *Salus tua* is Latin for "your health".
+<p align="center"><b>One app for all your training. On your phone, without an account.</b><br>
+<i>Salus tua</i> is Latin for "your health".</p>
 
-It records exercise bike, rowing, running, walking, cycling, tennis, padel and strength workouts on the phone itself. It
+<p align="center">
+  <img src="docs/images/hero.webp" alt="Salustua on an unfolded phone during a ride, with a run and a strength workout beside it" width="100%">
+</p>
 
-- reads heart rate, steps, battery and oxygen of an H59 band, also while Gadgetbridge is connected to it (measuring
-  oxygen on demand is a trial: the command comes from a related ring);
-- reads exercise bikes, heart rate straps and cadence sensors that follow the Bluetooth standard;
-- shows the meters you choose, in the size and order you choose, separately per sport and for a folded and an unfolded
-  screen;
-- splits a workout into segments with one key, with time, distance and heart rate for each, and names them from warming up
-  to cooling down if you like;
-- follows plans you make beforehand, with steps by time, distance or until you tap, and blocks that repeat. It vibrates and
-  speaks at every step, on an H59 band too;
-- learns per sport which heart rates are low, middle and high for you, from the kinds of segments you choose and how hard a workout
-  felt, or takes your own limits;
-- keeps sets, repetitions and weights of strength workouts, freely or along your own days of training, with supersets, rest
-  per exercise, what you lifted last time, and the next day of your schedule ready for you;
-- shows records and progress per sport;
-- gives advice on going all out today, from sleep, resting heart rate and recent training;
-- has keys for the music or podcast of any app, and with your permission shows which song plays;
-- opens a video app next to it on the unfolded screen, or goes on as a small window on top of any other app;
-- can be paused and stopped from its notification;
-- keeps the score in tennis and padel;
-- estimates power and distance for a rowing machine without a connection, from level, strokes and time;
-- follows a run, walk or ride by GPS, with pace, kilometre times that it can speak, climb by barometer and pausing by itself;
-- keeps a history with charts and routes, weekly goals and training load, next to steps, sleep, resting heart rate and
-  oxygen from Health Connect;
-- lets you set the shine, the colour and how strongly the light follows the phone;
-- can be locked with a fingerprint, face or the phone's own lock;
-- hands workouts to Health Connect, from where an app such as Health Sync can pass them on to Strava;
-- imports GPX, TCX and FIT files and Strava exports, exports TCX, and makes backups, also by itself in a folder
-  you choose.
+<p align="center">
+  <a href="https://github.com/jeroen-zzx/salustua/releases/latest"><b>Download</b></a> ·
+  <a href="#installing"><b>Install with Obtainium</b></a> ·
+  <a href="#everything-it-does"><b>Everything it does</b></a>
+</p>
 
-Needs Android 14 or later. Maps (OpenStreetMap) and weather (Open-Meteo) are off until you switch them on; without
-them the app does not use the internet.
+- **Eight sports**: running, cycling, walking, exercise bike, rowing, strength, tennis and padel, and imports of anything else.
+- **Yours alone**: no account, no ads, no tracking. Maps and weather are off until you switch them on; without them the app
+  does not use the internet.
+- **Works with what you have**: cheap H59 bands, Bluetooth heart rate straps, cadence sensors and exercise bikes.
+- **Made for folding phones**, and just as good on any other with Android 14 or later.
+
+## A look inside
+
+<table>
+  <tr>
+    <td width="33%"><img src="docs/images/plans.webp" alt="Two running plans with their steps"></td>
+    <td width="33%"><img src="docs/images/live.webp" alt="A ride that follows a plan, with the time left in this step"></td>
+    <td width="33%"><img src="docs/images/segments.webp" alt="The segments of a run with distance, pace and heart rate"></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Plan it</b><br>Intervals by time, by distance or until you tap, in blocks that repeat.</td>
+    <td valign="top"><b>Do it</b><br>It vibrates and speaks at every step. Or tap <i>Segment</i> whenever you like.</td>
+    <td valign="top"><b>See how it went</b><br>Every segment with its distance, pace and heart rate.</td>
+  </tr>
+  <tr>
+    <td><img src="docs/images/strength.webp" alt="A strength workout with a superset and the rest counting down"></td>
+    <td><img src="docs/images/route.webp" alt="The route and figures of a run"></td>
+    <td><img src="docs/images/records.webp" alt="Records and minutes per week"></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Lift</b><br>Supersets, rest, what you lifted last time, and the next day of your schedule.</td>
+    <td valign="top"><b>Go outside</b><br>Route, pace, climb and weather, with kilometre times spoken along the way.</td>
+    <td valign="top"><b>Get better</b><br>Records and progress for each sport.</td>
+  </tr>
+</table>
+
+<sub>The workouts in these pictures are made up.</sub>
+
+## Installing
+
+- **With updates**: add `https://github.com/jeroen-zzx/salustua` to [Obtainium](https://github.com/ImranR98/Obtainium).
+- **By hand**: take the APK from the [latest release](https://github.com/jeroen-zzx/salustua/releases/latest).
+
+Needs Android 14 or later. In English and Dutch.
+
+## Everything it does
+
+**While you train**
+- Meters you choose, in the size and order you choose, separately per sport and for a folded and an unfolded screen.
+- Segments by one key, also from the notification, and names for them from warming up to cooling down if you like.
+- Plans that vibrate and speak at every step. An H59 band can vibrate along (new, and not yet proven on every band).
+- Sets, repetitions and weights, freely or along your own days of training.
+- Score keeping for tennis and padel.
+- Keys for the music or podcast of any app, and a video app next to it or a small window on top of it.
+- Pausing by itself outside, and pausing or stopping from the notification.
+
+**Afterwards**
+- A history with charts, routes and heart rate zones, weekly goals, training load and records.
+- Advice on going all out today, from sleep, resting heart rate and recent training.
+- Heart rate limits per sport that learn from how hard it felt, or that you set yourself.
+- Steps, sleep, resting heart rate and oxygen from Health Connect.
+
+**Sensors**
+- Heart rate, steps, battery and oxygen of an H59 band, also while Gadgetbridge is connected to it (measuring oxygen on
+  demand is a trial: the command comes from a related ring).
+- Exercise bikes, heart rate straps and cadence sensors that follow the Bluetooth standard.
+- Rowing machines without a connection: power and distance are estimated from level, strokes and time.
+
+**Your data**
+- Goes to Health Connect if you want, from where an app such as Health Sync can pass it on to Strava.
+- Imports GPX, TCX and FIT files and Strava exports, and exports TCX with your segments as laps.
+- Backups, also by themselves in a folder you choose.
+- A lock with a fingerprint, face or the phone's own lock.
 
 ## Please note
 
@@ -46,11 +92,6 @@ warranty, and may change or stop at any time.
 - The advice on training and the heart rate limits are rules of thumb. When you do not feel well, do not go by them.
 - Calories, power, oxygen, and the speed and distance of a rowing machine or exercise bike are estimates. GPS distance and climb have errors too.
 - Not affiliated with Gadgetbridge, Strava, Health Sync, Samsung, VirtuFit or any other brand named here.
-
-## Installing
-
-Add `https://github.com/jeroen-zzx/salustua` to [Obtainium](https://github.com/ImranR98/Obtainium), or take the APK
-from the releases.
 
 ## Building
 

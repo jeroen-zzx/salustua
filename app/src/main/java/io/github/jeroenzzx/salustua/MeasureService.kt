@@ -14,6 +14,8 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import kotlin.math.roundToInt
+import kotlin.math.sin
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
@@ -206,9 +208,10 @@ class MeasureService : Service() {
         val tick = object : Runnable {
             override fun run() {
                 second++
-                Band.heartRate(Band.packet(0x1e, 110 + second % 20))?.let(Recorder::heartRate)
-                // 25 km/h, 80 turns per minute and 120 watts.
-                val packet = byteArrayOf(0x44, 0, 0xc4.toByte(), 0x09, 160.toByte(), 0, 120, 0)
+                Band.heartRate(Band.packet(0x1e, (128 + 14 * sin(second / 14.0) + 3 * sin(second / 3.0)).roundToInt()))?.let(Recorder::heartRate)
+                // About 80 turns per minute, in halves as the standard has it, with 25 km/h and 120 watts.
+                val turns = (164 + 10 * sin(second / 9.0)).roundToInt().toByte()
+                val packet = byteArrayOf(0x44, 0, 0xc4.toByte(), 0x09, turns, 0, 120, 0)
                 ExerciseBike.data(packet)?.let { Recorder.pedals(it.cadence, it.speed, it.power) }
                 if (second == 5) Recorder.oxygen(97)
                 Recorder.steps(1_000 + second * 2)

@@ -39,6 +39,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -480,9 +481,9 @@ private fun PartLines(parts: List<Part>, sport: Sport, edit: Boolean, onChange: 
 @Composable
 private fun Fact(title: Int, value: String?) {
     if (value == null) return
-    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) {
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp)) {
         Text(stringResource(title))
-        Text(value, style = MaterialTheme.typography.titleMedium)
+        Text(value, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.End)
     }
 }
 
