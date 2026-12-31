@@ -98,13 +98,13 @@ fun HealthScreen(workouts: List<Workout>) = Page(stringResource(R.string.health)
 private fun FormPanel(workouts: List<Workout>, today: LocalDate, limits: Map<Sport, Limits>) {
     val all by produceState<List<Form>?>(null, workouts, today, limits) { value = withContext(Dispatchers.Default) { forms(workouts, today, limits) } }
     val forms = all ?: return
-    var year by rememberSaveable { mutableStateOf(false) }
+    var span by rememberSaveable { mutableStateOf(Span.QUARTER) }
     Panel(stringResource(R.string.form)) {
         if (forms.size < 14) {
             Text(stringResource(R.string.form_empty), color = Fold.Quiet)
             return@Panel
         }
-        val shown = remember(forms, year) { forms.takeLast(if (year) 365 else 91) }
+        val shown = remember(forms, span) { span.edges(today).first().let { from -> forms.filter { it.day >= from } } }
         val now = forms.last()
         val month = forms.getOrNull(forms.size - 29)
         Figure(stringResource(R.string.form_fitness), "${now.fitness.roundToInt()}")
@@ -118,7 +118,7 @@ private fun FormPanel(workouts: List<Workout>, today: LocalDate, limits: Map<Spo
         }
         val marks = remember(shown) { scale(0, shown.maxOf { maxOf(it.fitness, it.fatigue) }.roundToInt(), 10) }
         val days = remember(shown) {
-            val format = DateTimeFormatter.ofPattern(if (year) "MMM yy" else "d MMM")
+            val format = DateTimeFormatter.ofPattern(if (span >= Span.YEAR) "MMM yy" else "d MMM")
             listOf(shown.first(), shown[shown.size / 2], shown.last()).map { format.format(it.day) }
         }
         val about = stringResource(R.string.form_chart, shown.first().fitness.roundToInt(), now.fitness.roundToInt())
@@ -137,10 +137,7 @@ private fun FormPanel(workouts: List<Workout>, today: LocalDate, limits: Map<Spo
             Key(stringResource(R.string.form_fitness), Fold.Bronze, 2.5.dp)
             Key(stringResource(R.string.form_fatigue), Fold.Quiet.copy(alpha = 0.6f), 1.dp)
         }
-        if (forms.size > 91) Loose {
-            Chip(stringResource(R.string.three_months), !year) { year = false }
-            Chip(stringResource(R.string.one_year), year) { year = true }
-        }
+        Loose { Span.entries.forEach { Chip(stringResource(it.title), it == span) { span = it } } }
         Text(stringResource(R.string.form_note), color = Fold.Quiet, style = MaterialTheme.typography.bodySmall)
     }
 }

@@ -72,8 +72,9 @@ fun Workout.lastStretch(until: Int, metres: Int): Long? {
     /** Seconds after the start at which [far] was reached. */
     fun reached(far: Double): Double? {
         if (far <= 0) return 0.0
-        val i = covered.indexOfFirst { it >= far }.takeIf { it > 0 } ?: return null
-        val part = (far - covered[i - 1]) / (covered[i] - covered[i - 1])
+        // Whole metres are rounded up, so the last few centimetres may still be missing.
+        val i = covered.indexOfFirst { it >= far - 1 }.takeIf { it > 0 } ?: return null
+        val part = ((far - covered[i - 1]) / (covered[i] - covered[i - 1])).coerceAtMost(1.0)
         val before = movingUntil(track[i - 1].at)
         return (before + part * (movingUntil(track[i].at) - before)) / 1000
     }

@@ -72,9 +72,10 @@ class MeasureService : Service() {
                     if (speaks) voice.say(if (step == null) getString(R.string.timer_done) else spoken(step))
                 }
             }
+            // Whoever started already needs no reminder.
+            if (Counter.count.value != null) return
             val last = live.workout.sets.lastOrNull()?.takeIf { !it.warmup } ?: return
-            val usual = app.settings.restSeconds
-            val rest = live.routine?.restAfter(live.workout.sets, usual) ?: usual
+            val rest = live.rest(app.settings.restSeconds)
             if (rest > 0 && last.at > restedAfter && now - last.at >= rest * 1000L) {
                 restedAfter = last.at
                 val other = live.routine?.next(live.workout.sets)?.goal?.exercise?.takeIf { it != last.exercise }
@@ -122,7 +123,8 @@ class MeasureService : Service() {
         val metres = if (talk.every.metres > 0 || talk.said.any { it != Said.TIME && it != Said.HEART }) soFar.metres ?: 0 else 0
         val count = turns.due(talk.every, metres, moved / 1000) ?: return
         val news = talk.said.mapNotNull { news(it, soFar, metres, moved / 1000, talk.every.metres * count, talk.every.metres, beats) }
-        if (news.isNotEmpty()) voice.say(news.joinToString(". "))
+        // One by one, so that one that fails does not take the others along.
+        news.forEach { voice.say(it) }
     }
 
     private fun warn(times: Int, text: Int, beats: Int) {
@@ -235,6 +237,7 @@ class MeasureService : Service() {
         voice.close()
         links?.forEach(SensorLink::close)
         run?.close()
+        Counter.finish()
         Recorder.end(this)
         wakeLock?.takeIf { it.isHeld }?.release()
         super.onDestroy()
@@ -360,6 +363,7 @@ class MeasureService : Service() {
         }
 
         fun stop(context: Context) {
+            Counter.finish()
             Recorder.end(context)
             context.stopService(Intent(context, MeasureService::class.java))
         }

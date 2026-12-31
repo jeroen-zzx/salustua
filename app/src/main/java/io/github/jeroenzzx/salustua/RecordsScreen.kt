@@ -13,13 +13,15 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
-import java.time.temporal.ChronoUnit
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
@@ -28,17 +30,50 @@ import kotlinx.coroutines.withContext
 /** The best of every sport, and which way it goes. */
 @Composable
 fun RecordsScreen(
-    workouts: List<Workout>, chosen: Sport?, onSport: (Sport) -> Unit, onOpen: (Long) -> Unit, onBack: () -> Unit,
+    workouts: List<Workout>, chosen: String?, onSport: (String) -> Unit, onOpen: (Long) -> Unit, onBack: () -> Unit,
 ) = Page(stringResource(R.string.records)) {
     val sports = Sport.entries.filter { sport -> workouts.any { it.sport == sport } }
-    val sport = chosen?.takeIf { it in sports } ?: workouts.firstOrNull()?.sport
-    if (sport == null) {
+    if (sports.isEmpty()) {
         Panel { Text(stringResource(R.string.history_empty), color = Fold.Quiet) }
         SecondaryButton(stringResource(R.string.back), onBack)
         return@Page
     }
-    if (sports.size > 1) Panel { Loose { sports.forEach { Chip(stringResource(it.title), it == sport) { onSport(it) } } } }
+    // Empty stands for all of them together.
+    val sport = if (chosen == "") null else sports.find { it.name == chosen } ?: workouts.first().sport
+    if (sports.size > 1) Panel {
+        Loose {
+            Chip(stringResource(R.string.all_sports), sport == null) { onSport("") }
+            sports.forEach { Chip(stringResource(it.title), it == sport) { onSport(it.name) } }
+        }
+    }
+    val limits by LocalContext.current.app.limits.collectAsStateWithLifecycle()
+    if (sport == null) {
+        ProgressPanel(workouts, Subject(), limits)
+        SecondaryButton(stringResource(R.string.back), onBack)
+        return@Page
+    }
 
+    var exercise by rememberSaveable { mutableStateOf<String?>(null) }
+    if (sport == Sport.STRENGTH) {
+        val names = remember(workouts) { exercises(workouts) }
+        Panel(stringResource(R.string.exercise)) {
+            Loose {
+                Chip(stringResource(R.string.all_exercises), exercise == null) { exercise = null }
+                names.forEach { Chip(it, it == exercise) { exercise = it } }
+            }
+        }
+    }
+    ProgressPanel(workouts, Subject(sport, exercise.takeIf { sport == Sport.STRENGTH }), limits)
+    val further = remember(workouts, sport) { furtherPerBeat(workouts, sport, LocalDate.now()) }
+    if (further != null) Panel {
+        Text(
+            when {
+                further >= 2 -> stringResource(R.string.further, further)
+                further <= -2 -> stringResource(R.string.less_far, abs(further))
+                else -> stringResource(R.string.as_far)
+            },
+        )
+    }
     // Going through all routes takes a moment.
     var bests by remember(sport, workouts) { mutableStateOf<List<Best>?>(null) }
     LaunchedEffect(sport, workouts) { bests = withContext(Dispatchers.Default) { bests(workouts, sport) } }
@@ -64,33 +99,6 @@ fun RecordsScreen(
         }
     }
 
-    val today = LocalDate.now()
-    val mine = remember(workouts, sport) { workouts.filter { it.sport == sport } }
-    val weeks = remember(mine, today) { weeks(mine, today, 12, emptyMap()) }
-    Panel(stringResource(R.string.progress)) {
-        Text(stringResource(R.string.minutes_twelve_weeks), color = Fold.Quiet)
-        Bars(weeks.map { it.minutes })
-        val further = remember(mine, today) { furtherPerBeat(mine, sport, today) }
-        if (further != null) {
-            Hairline()
-            Text(
-                when {
-                    further >= 2 -> stringResource(R.string.further, further)
-                    further <= -2 -> stringResource(R.string.less_far, abs(further))
-                    else -> stringResource(R.string.as_far)
-                },
-            )
-        }
-        if (sport == Sport.STRENGTH) {
-            Hairline()
-            Text(stringResource(R.string.kilos_twelve_weeks), color = Fold.Quiet)
-            Bars(
-                weeks.map { week ->
-                    mine.filter { ChronoUnit.DAYS.between(week.monday, it.day()) in 0..6 }.sumOf { it.lifted() }.roundToInt()
-                },
-            )
-        }
-    }
     SecondaryButton(stringResource(R.string.back), onBack)
 }
 
@@ -109,6 +117,7 @@ private fun Best.title() = when (feat) {
     Feat.SPEED -> stringResource(R.string.best_speed)
     Feat.WATTS -> stringResource(R.string.best_watts)
     Feat.LIFTED -> stringResource(R.string.one_time, exercise)
+    Feat.REPS -> stringResource(R.string.most_reps, exercise)
 }
 
 @Composable
@@ -118,4 +127,5 @@ private fun Best.text() = when (feat) {
     Feat.SPEED -> stringResource(R.string.kmh, value)
     Feat.WATTS -> stringResource(R.string.about_watts, value.toInt())
     Feat.LIFTED -> stringResource(R.string.about, kilosText((value * 2).roundToInt() / 2.0) + " kg")
+    Feat.REPS -> stringResource(R.string.reps_text, value.toInt())
 }

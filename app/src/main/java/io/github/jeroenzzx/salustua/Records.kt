@@ -20,7 +20,7 @@ fun Workout.fastest(metres: Int): Long? {
     return best.takeIf { it in possible until Long.MAX_VALUE }
 }
 
-enum class Feat { TIME_OVER, LONGEST, LASTED, SPEED, WATTS, LIFTED }
+enum class Feat { TIME_OVER, LONGEST, LASTED, SPEED, WATTS, LIFTED, REPS }
 
 /** The best of a kind and the [workout] it comes from. [metres] and [exercise] tell which kind of that kind. */
 data class Best(val feat: Feat, val value: Double, val workout: Workout, val metres: Int = 0, val exercise: String = "")
@@ -51,7 +51,11 @@ fun bests(workouts: List<Workout>, sport: Sport): List<Best> {
         most(Feat.WATTS) { workout -> workout.rowing?.watts?.toDouble()?.takeIf { workout.seconds >= 300 } },
     ) + mine.flatMap { workout -> workout.sets.filter { !it.warmup }.map { workout to it } }.groupBy { it.second.exercise }.mapNotNull { (exercise, all) ->
         all.mapNotNull { (workout, set) -> set.oneTime()?.let { Best(Feat.LIFTED, it, workout, exercise = exercise) } }.maxByOrNull { it.value }
-    }.sortedBy { it.exercise }
+    }.sortedBy { it.exercise } + mine.flatMap { workout -> workout.sets.filter { !it.warmup && it.kg == 0.0 }.map { workout to it } }
+        // The same exercise may have gone by another name.
+        .groupBy { Move.of(it.second.exercise)?.name ?: it.second.exercise }.values
+        .map { all -> all.maxBy { it.second.reps }.let { (workout, set) -> Best(Feat.REPS, set.reps.toDouble(), workout, exercise = set.exercise) } }
+        .sortedBy { it.exercise }
 }
 
 /**

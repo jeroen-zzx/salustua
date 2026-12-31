@@ -143,7 +143,7 @@ fun RecordingScreen(live: Live, scroll: ScrollState = rememberScrollState()) = P
     }
 
     // Whoever trains by a plan looks for what to do before anything else.
-    val steered = live.plan != null || live.routine != null
+    val steered = live.plan != null || live.routine != null || live.drill != null
     @Composable
     fun keys() {
         if (workout.sport.phases) SegmentKeys(live, soFar, now)
@@ -217,6 +217,7 @@ fun FinishScreen(workout: Workout, onDone: (Long?) -> Unit) = Page(stringResourc
     Panel { Text("${stringResource(workout.sport.title)} · ${durationText(workout.seconds)}") }
     FeltPanel(felt) { felt = it }
     var note by rememberSaveable { mutableStateOf(workout.note) }
+    if (workout.sets.isNotEmpty()) Panel(stringResource(R.string.sets)) { SetsEditor(workout.sets, Recorder::sets) }
     Panel { NoteField(note) { note = it } }
 
     fun save(entry: Pair<Int, Int>?) {
@@ -241,7 +242,7 @@ fun FinishScreen(workout: Workout, onDone: (Long?) -> Unit) = Page(stringResourc
 }
 
 @Composable
-private fun Confirm(question: Int, yes: Int, onClose: () -> Unit, onYes: () -> Unit) = AlertDialog(
+fun Confirm(question: Int, yes: Int, onClose: () -> Unit, onYes: () -> Unit) = AlertDialog(
     onDismissRequest = onClose,
     text = { Text(stringResource(question)) },
     confirmButton = {
@@ -353,7 +354,11 @@ fun WorkoutScreen(workout: Workout, onOpen: (Long) -> Unit, onBack: () -> Unit) 
     NotePanel(workout) { app.workouts.save(workout.copy(note = it)) }
     AgainPanel(workout, onOpen)
     if (workout.sets.isNotEmpty()) Panel(stringResource(R.string.sets)) {
-        SetRows(workout.sets)
+        workout.drills.forEach { drill ->
+            val day = drill.kind?.let { ", " + stringResource(R.string.day_short, drill.day + 1, stringResource(it.title)) }.orEmpty()
+            Text(stringResource(R.string.asked, stringResource(drill.move.title) + day, askedText(drill.kind, drill.sets)), color = Fold.Quiet)
+        }
+        SetsEditor(workout.sets) { app.workouts.save(workout.copy(sets = it)) }
         if (workout.lifted() > 0) Fact(R.string.lifted, kilosText(workout.lifted()) + " kg")
     }
     val limits by app.limits.collectAsStateWithLifecycle()

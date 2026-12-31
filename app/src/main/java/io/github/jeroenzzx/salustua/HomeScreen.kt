@@ -97,6 +97,7 @@ fun TrainScreen(onEnterRowing: () -> Unit) = Page(stringResource(R.string.train)
         }
     }
     if (allowed) {
+        DueToday()
         StartWorkout()
     } else {
         Panel {

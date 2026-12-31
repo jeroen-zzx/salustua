@@ -163,7 +163,10 @@ fun Amount(label: String, value: String, step: Double, onChange: (String) -> Uni
 
 /** Sets of a strength workout, freely or along a routine. */
 @Composable
-fun LiftKeys(live: Live, now: Long) = Panel(live.routine?.name ?: stringResource(R.string.sets)) {
+fun LiftKeys(live: Live, now: Long) = live.drill?.let { DrillKeys(live, it, now) } ?: FreeKeys(live, now)
+
+@Composable
+private fun FreeKeys(live: Live, now: Long) = Panel(live.routine?.name ?: stringResource(R.string.sets)) {
     val app = LocalContext.current.app
     val workout = live.workout
     val routine = live.routine
@@ -218,9 +221,11 @@ fun LiftKeys(live: Live, now: Long) = Panel(live.routine?.name ?: stringResource
         if (routines.isNotEmpty()) Loose { routines.forEach { Chip(it.name, false) { Recorder.routine(it) } } }
     }
     val usual = stringArrayResource(R.array.exercises)
+    val counted = Move.entries.map { stringResource(it.title) }
     val known = remember {
-        (app.workouts.all.value.take(50).flatMap { it.sets.asReversed() }.map { it.exercise } + usual).distinct().take(8)
+        counted + (app.workouts.all.value.take(50).flatMap { it.sets.asReversed() }.map { it.exercise } + usual).distinct().filter { Move.of(it) == null }.take(8)
     }
+    if (routine == null) ChallengeChips(live)
     if (next == null) Loose { known.forEach { Chip(it, it == exercise) {
         exercise = it
         (workout.sets.lastOrNull { set -> set.exercise == it && !set.warmup } ?: app.workouts.all.value.lastSets(it).lastOrNull())?.let { set ->
@@ -242,11 +247,12 @@ fun LiftKeys(live: Live, now: Long) = Panel(live.routine?.name ?: stringResource
         { if (count != null && weight != null && exercise.isNotBlank()) Recorder.lifted(exercise.trim(), count, weight) },
         Modifier.fillMaxWidth(),
     )
+    Move.of(exercise)?.let { if (weight != null) MoveKeys(live, it, exercise.trim(), weight) }
     if (exercise.isBlank()) Text(stringResource(R.string.name_exercise), color = Fold.Quiet)
     else if (count == null || weight == null) Text(stringResource(R.string.profile_wrong), color = MaterialTheme.colorScheme.error)
     if (workout.sets.isNotEmpty()) {
         Hairline()
-        SetRows(workout.sets)
+        SetsEditor(workout.sets, Recorder::sets)
         QuietButton(stringResource(R.string.undo_set), Recorder::undoSet)
     }
     if (routine != null) {

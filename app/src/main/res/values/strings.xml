@@ -437,8 +437,8 @@
         <item>Deadlift</item>
         <item>Barbell row</item>
         <item>Overhead press</item>
-        <item>Pull-up</item>
-        <item>Push-up</item>
+        <item>Pull-ups</item>
+        <item>Push-ups</item>
         <item>Lunges</item>
     </string-array>
     <string name="welcome">Welcome to Salustua</string>
@@ -584,4 +584,116 @@
     <string name="warmups_were">Warm-up: %1$s</string>
     <string name="map_above">Above the meters</string>
     <string name="map_below">Below the meters</string>
+    <string name="pushups">Push-ups</string>
+    <string name="situps">Sit-ups</string>
+    <string name="pullups">Pull-ups</string>
+    <string name="span_week">Week</string>
+    <string name="span_month">Month</string>
+    <string name="six_months">6 months</string>
+    <string name="three_years">3 years</string>
+    <string name="measure_reps">Repetitions</string>
+    <string name="measure_best_set">Best set</string>
+    <string name="measure_strongest">Heaviest, as a single lift</string>
+    <string name="measure_lifted">Weight lifted</string>
+    <string name="measure_minutes">Minutes</string>
+    <string name="measure_workouts">Workouts</string>
+    <string name="measure_weight">Body weight</string>
+    <string name="how_pushup">Lay the phone flat on the floor below your face. Touch the screen with your nose on every push-up.</string>
+    <string name="how_situp">Lie on your back and hold the phone flat against your chest. Every time you come all the way up counts.</string>
+    <string name="how_pullup">Put the phone firmly in your trouser pocket and hang from the bar. Every time up and down again counts.</string>
+    <string name="day_test">Test</string>
+    <string name="day_rest">Rest</string>
+    <string name="day_easy">Easy</string>
+    <string name="day_normal">Moderate</string>
+    <string name="day_full">All out</string>
+    <string name="as_many">As many as you can</string>
+    <string name="challenge_today">Today’s challenge</string>
+    <string name="challenges">Challenges</string>
+    <string name="challenge">Challenge</string>
+    <string name="challenge_day">%1$s, day %2$d of %3$d</string>
+    <string name="start_move">Start %1$s</string>
+    <string name="count_with_phone">Count with the phone</string>
+    <string name="open_goal">Number</string>
+    <string name="open_goal_title">Open goal</string>
+    <string name="open_goal_set">Set a goal</string>
+    <string name="open_goal_start">Start with goal %1$d</string>
+    <string name="open_goal_what">Apart from any challenge: choose a number and get there in as many sets as you like.</string>
+    <string name="day_short">Day %1$d · %2$s</string>
+    <string name="day_of">Day %1$d of %2$d</string>
+    <string name="done_of">%1$d of %2$d</string>
+    <string name="last_all_out">Last set: go on for as long as your form holds.</string>
+    <string name="test_result">Your maximum is %1$d</string>
+    <string name="test_after">Your days are based on this. Once saved, the next day is ready.</string>
+    <string name="test_how">Warm up a little and then do one set until you really cannot go on. Stop when your form slips.</string>
+    <string name="type_it">Type it</string>
+    <string name="other_exercise">Another exercise</string>
+    <string name="goal_stop">Stop this goal</string>
+    <string name="change_sets">Correct sets</string>
+    <string name="add_set">Add a set</string>
+    <string name="one_less">One less</string>
+    <string name="one_more">One more</string>
+    <string name="count_over">After ten quiet seconds the set is over. You can still change the number then.</string>
+    <string name="count_aloud">Count aloud</string>
+    <string name="count_start">Begin</string>
+    <string name="count_right">Is the number right? If not, change it.</string>
+    <string name="save_set">Save set</string>
+    <string name="count_on">Go on counting</string>
+    <string name="count_stop">Stop counting</string>
+    <string name="count_hold">Hold to stop</string>
+    <string name="count_one">Count one</string>
+    <string name="count_go">Go</string>
+    <string name="count_reached">%1$d, goal reached</string>
+    <string name="challenge_none">Not started yet</string>
+    <string name="challenge_finished">All done</string>
+    <string name="challenge_choose">Choose</string>
+    <string name="look">View</string>
+    <string name="today">today</string>
+    <string name="days">%1$d days</string>
+    <string name="challenge_what">You begin with one set to your maximum. From that you get days that ask a little more every week.</string>
+    <string name="challenge_how">Three times a week with at least a day of rest in between: moderate, easy and all out. Every fourth week is lighter and ends with a new test, after which your days are adjusted.</string>
+    <string name="challenge_care">Stop when it hurts. With complaints or an injury, ask a doctor or physiotherapist first.</string>
+    <string name="challenge_begin">Begin with the test</string>
+    <string name="challenge_of">Challenge of %1$d days</string>
+    <string name="from_to">From %1$d to %2$d in a row</string>
+    <string name="challenge_new">Choose a new challenge</string>
+    <string name="last_test">Last test: %1$d</string>
+    <string name="rest_today">Rest today: that is when you get stronger.</string>
+    <string name="start_anyway">Train now anyway</string>
+    <string name="week_again">Repeat the week</string>
+    <string name="week_again_question">The days of this week come again. What you did stays with your workouts.</string>
+    <string name="challenge_stop">Stop the challenge</string>
+    <string name="challenge_stop_question">The days disappear. Your workouts stay.</string>
+    <string name="all_days">Days of training</string>
+    <string name="show_all_days">All days</string>
+    <string name="days_note">A missed day moves on, with all that follows. After every test the numbers are worked out again.</string>
+    <string name="asked">%1$s · %2$s</string>
+    <string name="all_sports">All together</string>
+    <string name="all_exercises">All exercises</string>
+    <string name="most_reps">Most in a row: %1$s</string>
+    <string name="progress_empty">Nothing in this time yet.</string>
+    <string name="this_time">This time</string>
+    <string name="time_before">As long before that</string>
+    <string name="progress_about">%1$s, %2$s: %3$s</string>
+    <string name="pace_lower">The lower the line, the faster.</string>
+    <string name="minutes_text">%1$d min</string>
+    <plurals name="count_begins">
+        <item quantity="one">Begin in one second</item>
+        <item quantity="other">Begin in %1$d seconds</item>
+    </plurals>
+    <plurals name="count_done">
+        <item quantity="one">%1$d time. Set done.</item>
+        <item quantity="other">%1$d times. Set done.</item>
+    </plurals>
+    <plurals name="goal_reps">
+        <item quantity="one">Goal: %1$d time</item>
+        <item quantity="other">Goal: %1$d times</item>
+    </plurals>
+    <plurals name="drill_done">
+        <item quantity="one">Done: %1$d time</item>
+        <item quantity="other">Done: %1$d times</item>
+    </plurals>
+    <plurals name="in_days">
+        <item quantity="one">in %1$d day</item>
+        <item quantity="other">in %1$d days</item>
+    </plurals>
 </resources>

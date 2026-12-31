@@ -112,6 +112,16 @@ class Settings(private val app: Context) {
         }
         set(value) = prefs.edit { putString("plans", value.asText()) }
 
+    /** At most one for each of the exercises that the phone can count. */
+    var challenges: List<Challenge>
+        get() = challengesFrom(text("challenges"))
+        set(value) = prefs.edit { putString("challenges", value.asText()) }
+
+    /** Say every push-up and the like that is counted. */
+    var countAloud: Boolean
+        get() = flag("countAloud", true)
+        set(value) = prefs.edit { putBoolean("countAloud", value) }
+
     /** Name of the plan or routine to start with: empty for none, or null when that was never chosen. */
     fun chosenPlan(sport: Sport): String? = text("chosen-${sport.name}")
 
@@ -332,8 +342,8 @@ class Settings(private val app: Context) {
     }
 
     private companion object {
-        val FLAGS = Regex("(shareRowingDistance|goldenPoint|buzzBand|musicKeys|pauseMusic|smallWindow|liveMap|mapFirst|(autoPause|speakSplits|speakTimer)(-[A-Z]+)?)")
-        val MOVES = Regex("(${FLAGS.pattern}|goalMinutes|goalWorkouts|restSeconds|lastSport|routines|plans|barbell|bars|(heart|plan|music|apps|talk|guard|pace)-[A-Z]+|meters-[A-Z]+-(true|false))")
+        val FLAGS = Regex("(shareRowingDistance|goldenPoint|buzzBand|musicKeys|pauseMusic|smallWindow|liveMap|mapFirst|countAloud|(autoPause|speakSplits|speakTimer)(-[A-Z]+)?)")
+        val MOVES = Regex("(${FLAGS.pattern}|goalMinutes|goalWorkouts|restSeconds|lastSport|routines|plans|barbell|bars|challenges|(heart|plan|music|apps|talk|guard|pace)-[A-Z]+|meters-[A-Z]+-(true|false))")
     }
 
     private fun number(name: String) = prefs.getString(name, null)?.toDoubleOrNull()

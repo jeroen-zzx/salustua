@@ -21,6 +21,8 @@ class Voice(private val context: Context) {
     private val waiting = mutableListOf<String>()
 
     private var saying = 0
+    private var count = 0
+    private val texts = HashMap<String?, String>()
     private val main = Handler(Looper.getMainLooper())
     private val audio = context.getSystemService(AudioManager::class.java)
     private val sound = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
@@ -33,43 +35,84 @@ class Voice(private val context: Context) {
         if (saying == 0) audio.abandonAudioFocusRequest(focus)
     }
 
-    fun say(text: String) {
+    /** With [now] it takes the place of what was still to be said. */
+    fun say(text: String, now: Boolean = false) {
         if (closed) return
-        if (ready) {
-            // Music gets quieter for as long as it takes.
-            audio.requestAudioFocus(focus)
-            saying++
-            Recorder.log("Says: $text")
-            if (speech?.speak(text, TextToSpeech.QUEUE_ADD, null, "salustua") != TextToSpeech.SUCCESS) said()
-            return
-        }
+        if (ready) return speak(text, now)
+        if (now) waiting.clear()
         waiting += text
         if (speech == null) speech = TextToSpeech(context, ::started)
+    }
+
+    private fun speak(text: String, now: Boolean = false, again: Boolean = false) {
+        if (closed) return
+        // Music gets quieter for as long as it takes.
+        audio.requestAudioFocus(focus)
+        saying++
+        Recorder.log("Says: $text")
+        val id = (if (again) "again-" else "") + count++
+        texts[id] = text
+        if (speech?.speak(text, if (now) TextToSpeech.QUEUE_FLUSH else TextToSpeech.QUEUE_ADD, null, id) != TextToSpeech.SUCCESS) failed(id, "refused")
+    }
+
+    private fun finished(id: String?) {
+        texts.remove(id)
+        said()
+    }
+
+    /** Tries once more, with a voice that lives on the phone itself, since others need a connection. */
+    private fun failed(id: String?, why: String) {
+        val text = texts.remove(id)
+        Recorder.log("Not said ($why, ${speech?.voice?.name}): $text")
+        if (text != null && id?.startsWith("again-") == false) {
+            useOwnVoice()
+            speak(text, again = true)
+        }
+        said()
+    }
+
+    private fun useOwnVoice() {
+        val language = Locale.getDefault().language
+        val own = try {
+            speech?.voices.orEmpty().filter {
+                it.locale.language == language && !it.isNetworkConnectionRequired && TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in it.features
+            }.maxByOrNull { it.quality }
+        } catch (e: Exception) {
+            Recorder.log("Voices: $e")
+            null
+        }
+        if (own != null) speech?.voice = own
     }
 
     private fun started(status: Int) {
         if (status != TextToSpeech.SUCCESS) return Recorder.log("No voice: $status")
         if (closed) return
         speech?.language = Locale.getDefault()
+        if (speech?.voice?.isNetworkConnectionRequired == true) useOwnVoice()
+        Recorder.log("Voice: ${speech?.voice?.name}")
         speech?.setAudioAttributes(sound)
         speech?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
             override fun onStart(id: String?) = Unit
 
             override fun onDone(id: String?) {
-                main.post(::said)
+                main.post { finished(id) }
             }
 
             @Deprecated("Still asked for by the class")
             override fun onError(id: String?) {
-                main.post(::said)
+                main.post { failed(id, "error") }
+            }
+
+            override fun onError(id: String?, code: Int) {
+                main.post { failed(id, "error $code") }
             }
 
             override fun onStop(id: String?, interrupted: Boolean) {
-                main.post(::said)
+                main.post { finished(id) }
             }
         })
         ready = true
-        waiting.forEach(::say)
+        waiting.forEach { speak(it) }
         waiting.clear()
     }
 

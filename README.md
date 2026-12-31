@@ -60,6 +60,8 @@ Needs Android 14 or later. In English and Dutch.
 - Segments by one key, also from the notification, and names for them from warming up to cooling down if you like.
 - Plans that vibrate and speak at every step. An H59 band can vibrate along (new, and not yet proven on every band).
 - Sets, repetitions and weights, freely or along your own days of training, with warm-up sets and which plates go on the bar.
+- Push-ups, sit-ups and pull-ups that the phone counts: with your nose on the screen, against your chest or in your pocket. Freely, towards a number, or as a challenge of 30, 60 or 90 days that goes by your own test.
+- Progress for every sport and exercise, from a week up to three years.
 - A voice that tells what you choose, every so many kilometres or minutes: distance, pace, speed, time and heart rate.
 - Training by heart rate or by pace: a warning when it gets too high or too low, too fast or too slow.
 - Your route while you are on it, over a map if you want.

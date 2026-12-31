@@ -57,7 +57,7 @@ private fun Goal.summary(): String {
 
 /** The plans of one [sport]. [onOpen] gets the place in the list, or the one after the last for a new one. */
 @Composable
-fun PlansScreen(sport: Sport, onSport: (Sport) -> Unit, onOpen: (Int) -> Unit, onUse: () -> Unit) = Page(stringResource(R.string.plans)) {
+fun PlansScreen(sport: Sport, onSport: (Sport) -> Unit, onOpen: (Int) -> Unit, onChallenge: (Move) -> Unit, onUse: () -> Unit) = Page(stringResource(R.string.plans)) {
     val settings = LocalContext.current.app.settings
     Panel {
         Loose { PLANNED.forEach { Chip(stringResource(it.title), it == sport) { onSport(it) } } }
@@ -71,6 +71,7 @@ fun PlansScreen(sport: Sport, onSport: (Sport) -> Unit, onOpen: (Int) -> Unit, o
     }
 
     if (sport == Sport.STRENGTH) {
+        ChallengeRows(onChallenge)
         var routines by remember { mutableStateOf(settings.routines) }
         routines.withIndex().groupBy { it.value.program }.forEach { (program, days) ->
             Panel(program.ifEmpty { stringResource(R.string.no_program) }) {

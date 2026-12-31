@@ -436,8 +436,8 @@
         <item>Deadlift</item>
         <item>Roeien met stang</item>
         <item>Schouderdrukken</item>
-        <item>Optrekken</item>
-        <item>Opdrukken</item>
+        <item>Pull-ups</item>
+        <item>Push-ups</item>
         <item>Lunges</item>
     </string-array>
     <string name="welcome">Welkom bij Salustua</string>
@@ -583,4 +583,116 @@
     <string name="warmups_were">Opwarmen: %1$s</string>
     <string name="map_above">Boven de meters</string>
     <string name="map_below">Onder de meters</string>
+    <string name="pushups">Push-ups</string>
+    <string name="situps">Sit-ups</string>
+    <string name="pullups">Pull-ups</string>
+    <string name="span_week">Week</string>
+    <string name="span_month">Maand</string>
+    <string name="six_months">6 maanden</string>
+    <string name="three_years">3 jaar</string>
+    <string name="measure_reps">Herhalingen</string>
+    <string name="measure_best_set">Beste set</string>
+    <string name="measure_strongest">Zwaarste, omgerekend naar één keer</string>
+    <string name="measure_lifted">Getild gewicht</string>
+    <string name="measure_minutes">Minuten</string>
+    <string name="measure_workouts">Trainingen</string>
+    <string name="measure_weight">Lichaamsgewicht</string>
+    <string name="how_pushup">Leg je telefoon plat op de grond onder je gezicht. Raak bij elke push-up het scherm aan met je neus.</string>
+    <string name="how_situp">Ga op je rug liggen en houd je telefoon plat tegen je borst. Elke keer dat je helemaal omhoog komt telt.</string>
+    <string name="how_pullup">Stop je telefoon goed vast in je broekzak en ga aan de stang hangen. Elke keer omhoog en weer omlaag telt.</string>
+    <string name="day_test">Test</string>
+    <string name="day_rest">Rust</string>
+    <string name="day_easy">Rustig</string>
+    <string name="day_normal">Gemiddeld</string>
+    <string name="day_full">Voluit</string>
+    <string name="as_many">Zoveel als je kunt</string>
+    <string name="challenge_today">Challenge van vandaag</string>
+    <string name="challenges">Challenges</string>
+    <string name="challenge">Challenge</string>
+    <string name="challenge_day">%1$s, dag %2$d van %3$d</string>
+    <string name="start_move">%1$s starten</string>
+    <string name="count_with_phone">Tellen met je telefoon</string>
+    <string name="open_goal">Aantal</string>
+    <string name="open_goal_title">Vrij doel</string>
+    <string name="open_goal_set">Doel stellen</string>
+    <string name="open_goal_start">Start met doel %1$d</string>
+    <string name="open_goal_what">Los van een challenge: kies een aantal en haal dat in zoveel sets als je wilt.</string>
+    <string name="day_short">Dag %1$d · %2$s</string>
+    <string name="day_of">Dag %1$d van %2$d</string>
+    <string name="done_of">%1$d van %2$d</string>
+    <string name="last_all_out">Laatste set: ga door zolang het netjes lukt.</string>
+    <string name="test_result">Je maximum is %1$d</string>
+    <string name="test_after">Hierop is je schema gebaseerd. Na het opslaan staat de volgende dag klaar.</string>
+    <string name="test_how">Warm even op en doe dan één set tot je echt niet meer kunt. Stop als je houding verslapt.</string>
+    <string name="type_it">Zelf invullen</string>
+    <string name="other_exercise">Andere oefening</string>
+    <string name="goal_stop">Stoppen met dit doel</string>
+    <string name="change_sets">Sets aanpassen</string>
+    <string name="add_set">Set toevoegen</string>
+    <string name="one_less">Eén minder</string>
+    <string name="one_more">Eén meer</string>
+    <string name="count_over">Na tien seconden stilte is de set klaar. Daarna kun je het aantal nog aanpassen.</string>
+    <string name="count_aloud">Hardop meetellen</string>
+    <string name="count_start">Beginnen</string>
+    <string name="count_right">Klopt het aantal? Zo niet, pas het aan.</string>
+    <string name="save_set">Set opslaan</string>
+    <string name="count_on">Verder tellen</string>
+    <string name="count_stop">Stoppen met tellen</string>
+    <string name="count_hold">Houd vast om te stoppen</string>
+    <string name="count_one">Tel er één</string>
+    <string name="count_go">Begin</string>
+    <string name="count_reached">%1$d, doel gehaald</string>
+    <string name="challenge_none">Nog niet begonnen</string>
+    <string name="challenge_finished">Helemaal afgerond</string>
+    <string name="challenge_choose">Kiezen</string>
+    <string name="look">Bekijken</string>
+    <string name="today">vandaag</string>
+    <string name="days">%1$d dagen</string>
+    <string name="challenge_what">Je begint met één set tot je maximum. Daarop krijg je een schema dat elke week iets zwaarder wordt.</string>
+    <string name="challenge_how">Drie trainingen per week met steeds minstens een rustdag ertussen: een gemiddelde, een rustige en een voluit. Elke vierde week is lichter en eindigt met een nieuwe test, waarna je schema wordt bijgesteld.</string>
+    <string name="challenge_care">Stop bij pijn. Overleg bij klachten of een blessure eerst met een arts of fysiotherapeut.</string>
+    <string name="challenge_begin">Begin met de test</string>
+    <string name="challenge_of">Challenge van %1$d dagen</string>
+    <string name="from_to">Van %1$d naar %2$d achter elkaar</string>
+    <string name="challenge_new">Nieuwe challenge kiezen</string>
+    <string name="last_test">Laatste test: %1$d</string>
+    <string name="rest_today">Vandaag rust: daar word je sterker van.</string>
+    <string name="start_anyway">Toch nu trainen</string>
+    <string name="week_again">Week herhalen</string>
+    <string name="week_again_question">De trainingen van deze week komen opnieuw. Wat je deed blijft bewaard bij je trainingen.</string>
+    <string name="challenge_stop">Challenge stoppen</string>
+    <string name="challenge_stop_question">Het schema verdwijnt. Je trainingen blijven bewaard.</string>
+    <string name="all_days">Trainingsdagen</string>
+    <string name="show_all_days">Alle dagen</string>
+    <string name="days_note">Een gemiste dag schuift door, met alles erna. Na elke test worden de aantallen opnieuw berekend.</string>
+    <string name="asked">%1$s · %2$s</string>
+    <string name="all_sports">Alles samen</string>
+    <string name="all_exercises">Alle oefeningen</string>
+    <string name="most_reps">Meeste achter elkaar: %1$s</string>
+    <string name="progress_empty">Nog niets in deze periode.</string>
+    <string name="this_time">Deze periode</string>
+    <string name="time_before">Even lang daarvoor</string>
+    <string name="progress_about">%1$s, %2$s: %3$s</string>
+    <string name="pace_lower">Hoe lager de lijn, hoe sneller.</string>
+    <string name="minutes_text">%1$d min</string>
+    <plurals name="count_begins">
+        <item quantity="one">Begin over één seconde</item>
+        <item quantity="other">Begin over %1$d seconden</item>
+    </plurals>
+    <plurals name="count_done">
+        <item quantity="one">%1$d keer. Set klaar.</item>
+        <item quantity="other">%1$d keer. Set klaar.</item>
+    </plurals>
+    <plurals name="goal_reps">
+        <item quantity="one">Doel: %1$d keer</item>
+        <item quantity="other">Doel: %1$d keer</item>
+    </plurals>
+    <plurals name="drill_done">
+        <item quantity="one">Klaar: %1$d keer</item>
+        <item quantity="other">Klaar: %1$d keer</item>
+    </plurals>
+    <plurals name="in_days">
+        <item quantity="one">over %1$d dag</item>
+        <item quantity="other">over %1$d dagen</item>
+    </plurals>
 </resources>

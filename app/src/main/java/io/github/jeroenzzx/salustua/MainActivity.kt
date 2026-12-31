@@ -88,6 +88,7 @@ val Tabs = listOf(
 
 private const val ENTER_ROWING = "rowing"
 private const val RECORDS = "records"
+private val MOVES = Move.entries.map { it.name }
 private const val SETTINGS = 4
 private const val HISTORY = 2
 
@@ -106,7 +107,7 @@ private fun Screens() {
     }
 
     // From a record to its workout and back.
-    var recordsOf by rememberSaveable { mutableStateOf<Sport?>(null) }
+    var recordsOf by rememberSaveable { mutableStateOf<String?>(null) }
     var plansOf by rememberSaveable { mutableStateOf(app.settings.lastSport.takeIf { it in PLANNED } ?: Sport.RUNNING) }
     var fromRecords by rememberSaveable { mutableStateOf(false) }
     fun back() {
@@ -117,7 +118,10 @@ private fun Screens() {
     val current = live
     if (current != null) {
         Shell(emptyList(), 0, {}) {
-            if (current.running) RecordingScreen(current) else FinishScreen(current.workout, ::finished)
+            val count by Counter.count.collectAsStateWithLifecycle()
+            val counting = count
+            if (!current.running) FinishScreen(current.workout, ::finished)
+            else if (counting != null) CountScreen(counting) else RecordingScreen(current)
         }
         return
     }
@@ -142,7 +146,11 @@ private fun Screens() {
                 open == ENTER_ROWING -> EnterRowingScreen(::finished)
                 workout != null -> WorkoutScreen(workout, { open = it.toString() }, ::back)
                 tab == 0 -> TrainScreen { open = ENTER_ROWING }
-                tab == 1 && open == null -> PlansScreen(plansOf, { plansOf = it }, { open = it.toString() }) { tab = 0 }
+                tab == 1 && open == null -> PlansScreen(plansOf, { plansOf = it }, { open = it.toString() }, { open = it.name }) { tab = 0 }
+                tab == 1 && open in MOVES -> ChallengeScreen(Move.valueOf(open!!), {
+                    tab = 0
+                    open = null
+                }) { open = null }
                 tab == 1 -> open?.toIntOrNull()?.let { index ->
                     if (plansOf == Sport.STRENGTH) RoutineScreen(index) { open = null } else PlanScreen(plansOf, index) { open = null }
                 }

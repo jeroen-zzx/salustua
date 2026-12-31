@@ -39,7 +39,18 @@ data class Live(
     val plan: PlanRun? = null,
     /** The exercises of a strength workout. */
     val routine: Routine? = null,
+    /** Whether the last of the drills is what this is about now. */
+    val drilling: Boolean = false,
 ) {
+    val drill get() = workout.drills.lastOrNull()?.takeIf { drilling }
+
+    /** Seconds of rest after the last set, with [usual] for what does not say. */
+    fun rest(usual: Int): Int {
+        val drill = drill ?: return routine?.restAfter(workout.sets, usual) ?: usual
+        val done = workout.setsOf(drill)
+        return if (done.isEmpty() || drill.ready(done)) 0 else drill.kind?.rest ?: usual
+    }
+
     /** As it would be when it ended at this moment. */
     fun until(now: Long) = if (!running) {
         workout
@@ -74,6 +85,7 @@ object Recorder {
     /** What to follow from the start. */
     var planned: Plan? = null
     var routine: Routine? = null
+    var drill: Drill? = null
 
     /** Makes a connected band vibrate a number of times. */
     var buzzBand: ((Int) -> Unit)? = null
@@ -96,6 +108,8 @@ object Recorder {
         state.value = planned?.let { live.begun(it, now) } ?: live
         planned = null
         routine = null
+        if (sport == Sport.STRENGTH) drill?.let(::drill)
+        drill = null
         log("Salustua ${BuildConfig.VERSION_NAME}, ${Build.MODEL}, Android ${Build.VERSION.RELEASE}, $sport")
         saveDraft(context)
     }
@@ -207,6 +221,15 @@ object Recorder {
     fun lifted(exercise: String, reps: Int, kg: Double, warmup: Boolean = false) = state.update {
         if (it?.running == true) it.copy(workout = it.workout.copy(sets = it.workout.sets + LiftSet(now(), exercise, reps, kg, warmup))) else it
     }
+
+    /** Something to do of push-ups and the like from now on, or nothing any more. */
+    fun drill(drill: Drill?) = state.update {
+        if (it?.running != true) it else if (drill == null) it.copy(drilling = false)
+        else it.copy(drilling = true, workout = it.workout.copy(drills = it.workout.drills + drill.copy(at = now())))
+    }
+
+    /** The sets as they are after a correction. */
+    fun sets(sets: List<LiftSet>) = state.update { it?.copy(workout = it.workout.copy(sets = sets)) }
 
     fun undoSet() = state.update { it?.copy(workout = it.workout.copy(sets = it.workout.sets.dropLast(1))) }
 
