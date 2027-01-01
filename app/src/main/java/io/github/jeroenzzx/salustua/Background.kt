@@ -109,7 +109,28 @@ fun BackgroundSettings() {
         State(R.string.saver, if (allowed.saving) R.string.saver_note else R.string.saver_off, !allowed.saving)
         if (allowed.saving) SecondaryButton(stringResource(R.string.open_saver), { context.openSaver() })
     }
+    LockScreenSettings()
     Panel(stringResource(R.string.samsung)) { Text(stringResource(R.string.samsung_note), color = Fold.Quiet) }
+}
+
+/** How a workout goes, to see without unlocking the phone. */
+@Composable
+private fun LockScreenSettings() = Panel(stringResource(R.string.lock_screen)) {
+    val context = LocalContext.current
+    val settings = context.app.settings
+    var on by remember { mutableStateOf(settings.lockInfo) }
+    ToggleRow(stringResource(R.string.lock_info), on, stringResource(R.string.lock_info_note)) {
+        settings.lockInfo = it
+        on = it
+    }
+    Hairline()
+    Text(stringResource(R.string.lock_info_samsung), color = Fold.Quiet)
+    SecondaryButton(stringResource(R.string.phone_notifications), {
+        context.open(
+            Intent(Phone.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Phone.EXTRA_APP_PACKAGE, context.packageName),
+            Intent(Phone.ACTION_APPLICATION_DETAILS_SETTINGS, context.self),
+        )
+    })
 }
 
 @Composable

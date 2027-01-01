@@ -66,6 +66,7 @@ Needs Android 14 or later. In English and Dutch.
 - A voice that tells what you choose, every so many kilometres or minutes: distance, pace, speed, time and heart rate.
 - Training by heart rate or by pace: a warning when it gets too high or too low, too fast or too slow.
 - Your route while you are on it, over a map if you want.
+- How it goes on your lock screen: time, distance, pace, heart rate, the step of your plan or the rest that counts down.
 - Goes on with the screen off, and says so when the phone stops GPS to save its battery.
 - Score keeping for tennis and padel.
 - Keys for the music or podcast of any app, and a video app next to it or a small window on top of it.

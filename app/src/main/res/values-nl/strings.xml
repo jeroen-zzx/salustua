@@ -702,4 +702,10 @@
         <item quantity="one">over %1$d dag</item>
         <item quantity="other">over %1$d dagen</item>
     </plurals>
+    <string name="lock_screen">Vergrendelscherm</string>
+    <string name="lock_info">Laat zien hoe je training gaat</string>
+    <string name="lock_info_note">Hartslag, afstand en dergelijke, voor iedereen die je telefoon oppakt. Uit: dan staat er alleen de tijd. Het volgt de meters die je voor het voorscherm koos.</string>
+    <string name="lock_info_samsung">Staat er alleen een pictogram op je vergrendelscherm? Zet de meldingen daar dan op kaarten met inhoud, in de instellingen van je telefoon.</string>
+    <string name="phone_notifications">Meldingsinstellingen</string>
+    <string name="to_go">nog %1$s</string>
 </resources>

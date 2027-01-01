@@ -703,4 +703,10 @@
         <item quantity="one">in %1$d day</item>
         <item quantity="other">in %1$d days</item>
     </plurals>
+    <string name="lock_screen">Lock screen</string>
+    <string name="lock_info">Show how your workout goes</string>
+    <string name="lock_info_note">Heart rate, distance and the like, for anyone who picks up your phone. Off, only the time is there. It follows the meters you chose for the cover screen.</string>
+    <string name="lock_info_samsung">Only an icon on the lock screen? Then set notifications on the lock screen to cards with their content, in the settings of your phone.</string>
+    <string name="phone_notifications">Notification settings</string>
+    <string name="to_go">%1$s to go</string>
 </resources>

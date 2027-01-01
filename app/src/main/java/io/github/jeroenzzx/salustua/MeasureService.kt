@@ -1,6 +1,7 @@
 package io.github.jeroenzzx.salustua
 
 import android.Manifest
+import android.app.KeyguardManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -10,6 +11,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -41,6 +44,7 @@ class MeasureService : Service() {
     private val turns = Turns()
     private val heartWatch = HeartWatch()
     private val paceWatch = Watch()
+    private val power by lazy { getSystemService(PowerManager::class.java) }
     private var wakeLock: PowerManager.WakeLock? = null
     private val handler = Handler(Looper.getMainLooper())
 
@@ -183,12 +187,16 @@ class MeasureService : Service() {
         }
     }
 
-    private fun Live.freshHeartRate(now: Long) = workout.heartRate.lastOrNull()?.takeIf { now - it.at < 10_000 }?.value
-
-    /** Brings the notification up to date: at once after a pause, and else every few seconds when something changed. */
+    /**
+     * Brings the notification up to date: at once when something happened, and else every two seconds, or ten while the
+     * screen is off and hardly anyone looks.
+     */
     private fun tell(live: Live, now: Long) {
-        val news = listOf(live.pausedAt, live.freshHeartRate(now), live.workout.marks.lastOrNull())
-        if (news == told || news[0] == told.firstOrNull() && now - toldAt in 0..2_000) return
+        val lit = power.isInteractive
+        val workout = live.workout
+        val rests = live.restUntil(now, app.settings.restSeconds) != null
+        val news = listOf(live.pausedAt, workout.marks.lastOrNull(), live.plan?.at, workout.sets.size, workout.rallies, rests, lit, closed())
+        if (news == told && now - toldAt < if (lit) 2_000 else 10_000) return
         told = news
         toldAt = now
         getSystemService(NotificationManager::class.java).notify(1, notification(live))
@@ -317,9 +325,17 @@ class MeasureService : Service() {
     }
 
     private fun notification(live: Live?): Notification {
-        getSystemService(NotificationManager::class.java).createNotificationChannel(
-            NotificationChannel(CHANNEL, getString(R.string.channel), NotificationManager.IMPORTANCE_LOW),
-        )
+        getSystemService(NotificationManager::class.java).run {
+            // That one was silent by its importance, and then phones may leave it off the lock screen.
+            deleteNotificationChannel("measuring")
+            createNotificationChannel(
+                NotificationChannel(CHANNEL, getString(R.string.channel), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                    setSound(null, null)
+                    enableVibration(false)
+                    setShowBadge(false)
+                },
+            )
+        }
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE,
         )
@@ -331,32 +347,49 @@ class MeasureService : Service() {
         val paused = live?.pausedAt != null
         val moved = live?.moved(now) ?: 0
         val sport = live?.workout?.sport
-        val details = listOfNotNull(
-            if (paused) getString(R.string.paused) + " " + durationText(moved / 1000) else null,
-            live?.freshHeartRate(now)?.let { getString(R.string.bpm, it) },
-            live?.workout?.marks?.lastOrNull()?.effort?.let { getString(it.title) },
-        ).joinToString(" · ")
+        val title = getString(sport?.title ?: R.string.notification)
+        val shared = app.settings.lockInfo
+        val glance = live?.takeIf { shared || !closed() }?.let { app.glance(it, now) }
+        val until = glance?.restUntil
         val segment = button(SEGMENT, if (live?.plan != null) R.string.next_step else R.string.new_segment)
-        return Notification.Builder(this, CHANNEL)
+
+        fun builder() = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_pulse)
-            .setContentTitle(getString(sport?.title ?: R.string.notification))
-            .setContentText(details.ifEmpty { getString(R.string.notification) })
             .setContentIntent(open)
+            .setCategory(Notification.CATEGORY_WORKOUT)
+            .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            // Someone who locks the app does not want a heart rate on the lock screen either.
-            .setVisibility(if (app.settings.lock) Notification.VISIBILITY_PRIVATE else Notification.VISIBILITY_PUBLIC)
             .setShowWhen(!paused)
-            .setWhen(now - moved)
+            .setWhen(until ?: (now - moved))
             .setUsesChronometer(!paused)
+            .setChronometerCountDown(until != null)
             .addAction(button(PAUSE, if (paused) R.string.resume else R.string.pause))
             .addAction(button(STOP, R.string.stop))
             .apply { if (sport?.phases == true && !paused) addAction(segment) }
+
+        val plain = builder().setContentTitle(title).setContentText(getString(if (paused) R.string.paused else R.string.notification))
+        if (glance == null) return plain.build()
+        return builder()
+            .setContentTitle(glance.title)
+            .setContentText(glance.facts.joinToString(" · ") { it.text }.ifEmpty { title })
+            .setStyle(Notification.BigTextStyle().bigText(glance.facts.joinToString("\n") { "${it.name}: ${it.text.removePrefix(it.name).trim()}" }.ifEmpty { title }))
+            .setSubText(title)
+            .setVisibility(if (shared) Notification.VISIBILITY_PUBLIC else Notification.VISIBILITY_PRIVATE)
+            .setPublicVersion(plain.build())
+            .apply {
+                // A place of its own at the top of the lock screen and in the status bar, on phones that have that.
+                // By its name, since Android only has a word for it from 36.1.
+                if (Build.VERSION.SDK_INT >= 36) addExtras(Bundle().apply { putBoolean("android.requestPromotedOngoing", true) })
+            }
             .build()
     }
 
+    /** Whether the lock screen is on. */
+    private fun closed() = getSystemService(KeyguardManager::class.java).isKeyguardLocked
+
     companion object {
-        private const val CHANNEL = "measuring"
+        private const val CHANNEL = "workout"
 
         /** What can be said without knowing how far it went. */
         private val INSIDE = setOf(Said.TIME, Said.HEART, Said.STROKES)

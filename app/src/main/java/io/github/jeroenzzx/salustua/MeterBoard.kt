@@ -102,7 +102,7 @@ val Meter.title
 private class Shown(val value: String, val unit: String = "", val note: String? = null, val line: List<Reading> = emptyList())
 
 /** An old value looks like a live one, so it goes after ten seconds. */
-private fun List<Reading>.fresh(now: Long) = lastOrNull()?.takeIf { now - it.at < 10_000 }?.value
+fun List<Reading>.fresh(now: Long) = lastOrNull()?.takeIf { now - it.at < 10_000 }?.value
 
 @Composable
 private fun show(meter: Meter, live: Live, soFar: Workout, now: Long, profile: Profile, limits: Limits?): Shown {

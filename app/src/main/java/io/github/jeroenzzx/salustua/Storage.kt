@@ -300,6 +300,11 @@ class Settings(private val app: Context) {
         get() = flag("lock", false)
         set(value) = prefs.edit { putBoolean("lock", value) }
 
+    /** Whether the lock screen may show how a workout goes. Whoever locks the app has to ask for it. */
+    var lockInfo: Boolean
+        get() = flag("lockInfo", !lock)
+        set(value) = prefs.edit { putBoolean("lockInfo", value) }
+
     /** In padel the point at deuce usually decides. */
     var goldenPoint: Boolean
         get() = flag("goldenPoint", true)
