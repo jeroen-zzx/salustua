@@ -112,13 +112,34 @@ object StandardHeartRate {
     val SERVICE: UUID = standardId("180d")
     val NOTIFY: UUID = standardId("2a37")
 
+    /** Beats per minute, or null for another message or while a strap that can tell says that it touches no skin. */
     fun heartRate(packet: ByteArray): Int? {
         val wide = packet.isNotEmpty() && packet.uint8(0) and 1 != 0
         return when {
+            packet.isNotEmpty() && packet.uint8(0) shr 1 and 3 == 2 -> null
             wide && packet.size >= 3 -> packet.uint16(1)
             !wide && packet.size >= 2 -> packet.uint8(1)
             else -> null
         }?.takeIf { it > 0 }
+    }
+}
+
+/** The Bluetooth standard for how full a battery is. */
+object StandardBattery {
+    val SERVICE: UUID = standardId("180f")
+    val LEVEL: UUID = standardId("2a19")
+}
+
+/**
+ * Of a band and a strap at the same time only the strap counts: on a wrist the heart rate lags behind and is easily disturbed.
+ * When the strap falls silent the band takes over.
+ */
+class HeartSource {
+    private var strapAt = Long.MIN_VALUE / 2
+
+    fun takes(strap: Boolean, now: Long): Boolean {
+        if (strap) strapAt = now
+        return strap || now - strapAt > 10_000
     }
 }
 

@@ -4,7 +4,7 @@
     <string name="allow_intro">To find your heart rate band and bike sensor, Salustua needs access to nearby devices.</string>
     <string name="allow">Allow</string>
     <string name="bluetooth_off">Bluetooth is off. Turn it on to use sensors.</string>
-    <string name="searching">Searching… Turn the pedals to wake the bike sensor, then tick your sensors.</string>
+    <string name="searching">Searching… Turn the pedals to wake a bike sensor, and put on your heart rate strap, a little wet. Then tick your sensors.</string>
     <string name="sensors">Sensors</string>
     <string name="sensors_ready">Your sensors are ready.</string>
     <string name="sensors_missing">Still looking for %1$d of your sensors. You can also start without.</string>
@@ -29,7 +29,7 @@
     <string name="cadence">Cadence</string>
     <string name="average">Average %1$d</string>
     <string name="chart_summary">Average %1$s, lowest %2$s, highest %3$s</string>
-    <string name="still_looking">Still looking for %1$d of your sensors. Turn the pedals to wake the bike sensor.</string>
+    <string name="still_looking">Still looking for %1$d of your sensors. Turn the pedals to wake a bike sensor, or put on your heart rate strap.</string>
     <string name="state_connecting">connecting</string>
     <string name="state_connected">connected</string>
     <string name="state_lost">lost, trying again</string>
@@ -49,6 +49,13 @@
     <string name="edit_rowing">Change level or strokes</string>
     <string name="duration">Duration</string>
     <string name="calories">Calories</string>
+    <string name="strokes_short">Strokes</string>
+    <string name="count_strokes">Count strokes with the phone</string>
+    <string name="count_strokes_note">Put it in your trouser pocket, where the screen goes off. You can change the number afterwards.</string>
+    <string name="strokes_waiting">Put the phone in your pocket. Counting starts after three even strokes, and those count too.</string>
+    <string name="strokes_counted">Counted by the phone. Is the number right? If not, change it.</string>
+    <string name="said_strokes">%1$d strokes a minute</string>
+    <string name="needs_level">choose your level</string>
     <string name="stroke_rate">Strokes per minute</string>
     <string name="power">Power</string>
     <string name="distance">Distance</string>
@@ -452,7 +459,7 @@
     <string name="welcome_allow">That needs access to nearby devices. With notifications you can also pause or stop a workout without opening the app.</string>
     <string name="welcome_allowed">Access is arranged.</string>
     <string name="welcome_without">No sensor?</string>
-    <string name="welcome_without_note">That works too. Outside, the phone measures your route and pace; the app only asks for your location at your first workout outside. Strength, tennis and padel you keep track of by hand.</string>
+    <string name="welcome_without_note">That works too. Outside, the phone measures your route and pace; the app only asks for your location at your first workout outside. On a rowing machine it counts your strokes from your pocket. Strength, tennis and padel you keep track of by hand.</string>
     <string name="welcome_places">Where to find what</string>
     <string name="about_train">Choose your sport, a plan if you like, and start.</string>
     <string name="about_plans">Make intervals and strength routines.</string>

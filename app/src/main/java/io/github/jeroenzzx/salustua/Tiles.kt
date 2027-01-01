@@ -3,7 +3,7 @@ package io.github.jeroenzzx.salustua
 /** Everything that can be shown while recording. */
 enum class Meter {
     TIME, DISTANCE, SPEED, AVERAGE_SPEED, PACE, AVERAGE_PACE, HEART, AVERAGE_HEART, MAX_HEART, ZONE, CADENCE, TURNS, POWER,
-    KCAL, OXYGEN, STEPS, ALTITUDE, CLIMB, PHASE, CLOCK,
+    KCAL, OXYGEN, STEPS, ALTITUDE, CLIMB, PHASE, CLOCK, STROKE_RATE, STROKES,
 }
 
 /** How many columns and rows a tile takes. On a narrower board it takes what there is. */
@@ -54,9 +54,12 @@ fun List<Tile>.small(phase: Boolean): List<Meter> {
 /** What makes sense for a sport. */
 fun metersFor(sport: Sport): List<Meter> = Meter.entries.filter {
     when (it) {
-        Meter.DISTANCE, Meter.SPEED, Meter.AVERAGE_SPEED -> sport.gps || sport == Sport.BIKE
+        Meter.DISTANCE -> sport.gps || sport == Sport.BIKE || sport == Sport.ROWING
+        Meter.SPEED, Meter.AVERAGE_SPEED -> sport.gps || sport == Sport.BIKE
         Meter.PACE, Meter.AVERAGE_PACE -> sport == Sport.RUNNING || sport == Sport.WALKING
-        Meter.CADENCE, Meter.TURNS, Meter.POWER -> sport == Sport.BIKE || sport == Sport.CYCLING
+        Meter.CADENCE, Meter.TURNS -> sport == Sport.BIKE || sport == Sport.CYCLING
+        Meter.POWER -> sport == Sport.BIKE || sport == Sport.CYCLING || sport == Sport.ROWING
+        Meter.STROKE_RATE, Meter.STROKES -> sport == Sport.ROWING
         Meter.ALTITUDE, Meter.CLIMB -> sport.gps
         Meter.PHASE -> sport.phases
         else -> true
@@ -69,6 +72,7 @@ fun usualTiles(sport: Sport, wide: Boolean): List<Tile> {
         Sport.BIKE -> listOf(Meter.TIME, Meter.HEART, Meter.CADENCE, Meter.SPEED, Meter.DISTANCE, Meter.POWER, Meter.OXYGEN)
         Sport.RUNNING, Sport.WALKING -> listOf(Meter.TIME, Meter.DISTANCE, Meter.PACE, Meter.HEART, Meter.AVERAGE_PACE)
         Sport.CYCLING -> listOf(Meter.TIME, Meter.DISTANCE, Meter.SPEED, Meter.HEART, Meter.AVERAGE_SPEED)
+        Sport.ROWING -> listOf(Meter.TIME, Meter.STROKE_RATE, Meter.STROKES, Meter.HEART, Meter.DISTANCE, Meter.POWER, Meter.KCAL)
         else -> listOf(Meter.TIME, Meter.HEART, Meter.ZONE, Meter.KCAL, Meter.OXYGEN)
     }
     if (!wide) return main.mapIndexed { index, meter -> Tile(meter, if (index == 0) TileSize.WIDE else TileSize.SMALL) }
@@ -76,6 +80,7 @@ fun usualTiles(sport: Sport, wide: Boolean): List<Tile> {
         Sport.BIKE -> listOf(Meter.CADENCE)
         Sport.RUNNING, Sport.WALKING -> listOf(Meter.PACE)
         Sport.CYCLING -> listOf(Meter.SPEED)
+        Sport.ROWING -> listOf(Meter.STROKE_RATE)
         else -> listOf(Meter.TIME)
     }
     return large.map { Tile(it, TileSize.LARGE) } +

@@ -14,6 +14,8 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import kotlin.math.PI
+import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.CancellationException
@@ -27,6 +29,7 @@ class MeasureService : Service() {
     private var links: List<SensorLink>? = null
     private var search: Job? = null
     private var run: RunSensors? = null
+    private var strokes: StrokeSensor? = null
     private var told: List<Any?> = emptyList()
     private var toldAt = 0L
     private val voice by lazy { Voice(this) }
@@ -120,7 +123,7 @@ class MeasureService : Service() {
         if (!settings.speakSplits(sport)) return
         val talk = settings.talk(sport)
         val soFar = live.until(now)
-        val metres = if (talk.every.metres > 0 || talk.said.any { it != Said.TIME && it != Said.HEART }) soFar.metres ?: 0 else 0
+        val metres = if (talk.every.metres > 0 || talk.said.any { it !in INSIDE }) soFar.metres ?: 0 else 0
         val count = turns.due(talk.every, metres, moved / 1000) ?: return
         val news = talk.said.mapNotNull { news(it, soFar, metres, moved / 1000, talk.every.metres * count, talk.every.metres, beats) }
         // One by one, so that one that fails does not take the others along.
@@ -148,6 +151,7 @@ class MeasureService : Service() {
         Said.SPEED -> if (metres < 50 || seconds == 0L) null else getString(R.string.said_speed, metres * 3.6 / seconds)
         Said.TIME -> getString(R.string.said_time_now, spoken(seconds.toInt()))
         Said.HEART -> beats?.let { getString(R.string.said_heart, it) }
+        Said.STROKES -> workout.strokes.strokeRate(workout.end)?.let { getString(R.string.said_strokes, it) }
     }
 
     /** Over ten seconds, since a single beat says little. */
@@ -225,9 +229,11 @@ class MeasureService : Service() {
         links?.forEach(SensorLink::open)
         if (Recorder.missing.isNotEmpty()) lookFor(Recorder.missing)
         if (sport.gps && mayLocate()) run = RunSensors(this, sport).apply { open() }
+        val demo = intent?.getBooleanExtra(DEMO, false) == true && BuildConfig.DEBUG
+        if (sport == Sport.ROWING && app.settings.countStrokes && !demo) strokes = StrokeSensor(this).apply { open() }
         handler.postDelayed(keepDraft, 30_000)
         handler.post(keepTime)
-        if (intent?.getBooleanExtra(DEMO, false) == true && BuildConfig.DEBUG) demo()
+        if (demo) demo(sport)
         return START_NOT_STICKY
     }
 
@@ -237,6 +243,7 @@ class MeasureService : Service() {
         voice.close()
         links?.forEach(SensorLink::close)
         run?.close()
+        strokes?.close()
         Counter.finish()
         Recorder.end(this)
         wakeLock?.takeIf { it.isHeld }?.release()
@@ -283,16 +290,23 @@ class MeasureService : Service() {
     }
 
     /** Made-up packets, for the emulator, which has no Bluetooth sensors. */
-    private fun demo() {
+    private fun demo(sport: Sport) {
         var second = 0
+        val rower = Strokes()
         val tick = object : Runnable {
             override fun run() {
                 second++
-                Band.heartRate(Band.packet(0x1e, (128 + 14 * sin(second / 14.0) + 3 * sin(second / 3.0)).roundToInt()))?.let(Recorder::heartRate)
+                Band.heartRate(Band.packet(0x1e, (128 + 14 * sin(second / 14.0) + 3 * sin(second / 3.0)).roundToInt()))?.let { Recorder.heartRate(it, strap = false) }
                 // About 80 turns per minute, in halves as the standard has it, with 25 km/h and 120 watts.
                 val turns = (164 + 10 * sin(second / 9.0)).roundToInt().toByte()
                 val packet = byteArrayOf(0x44, 0, 0xc4.toByte(), 0x09, turns, 0, 120, 0)
-                ExerciseBike.data(packet)?.let { Recorder.pedals(it.cadence, it.speed, it.power) }
+                if (sport != Sport.ROWING) ExerciseBike.data(packet)?.let { Recorder.pedals(it.cadence, it.speed, it.power) }
+                // A thigh that swings 24 times a minute.
+                else for (part in 0 until 25) {
+                    val tilt = 0.7 - 0.5 * cos(2 * PI * 0.4 * (second + part / 25.0))
+                    val at = System.currentTimeMillis() - 1_000 + part * 40
+                    Recorder.strokes(rower.feed(at, 0f, sin(tilt).toFloat() * 9.8f, cos(tilt).toFloat() * 9.8f))
+                }
                 if (second == 5) Recorder.oxygen(97)
                 Recorder.steps(1_000 + second * 2)
                 handler.postDelayed(this, 1_000)
@@ -343,6 +357,9 @@ class MeasureService : Service() {
 
     companion object {
         private const val CHANNEL = "measuring"
+
+        /** What can be said without knowing how far it went. */
+        private val INSIDE = setOf(Said.TIME, Said.HEART, Said.STROKES)
         private const val DEMO = "demo"
         private const val SPORT = "sport"
         private const val PAUSE = "io.github.jeroenzzx.salustua.PAUSE"

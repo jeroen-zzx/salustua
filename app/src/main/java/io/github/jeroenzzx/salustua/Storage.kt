@@ -122,6 +122,16 @@ class Settings(private val app: Context) {
         get() = flag("countAloud", true)
         set(value) = prefs.edit { putBoolean("countAloud", value) }
 
+    /** Count strokes on the rowing machine with the phone in a pocket. */
+    var countStrokes: Boolean
+        get() = flag("countStrokes", true)
+        set(value) = prefs.edit { putBoolean("countStrokes", value) }
+
+    /** What the rowing machine was set to last, or 0 when that was never said. */
+    var rowingLevel: Int
+        get() = prefs.getInt("rowingLevel", 0).coerceIn(0, Profile.LEVELS)
+        set(value) = prefs.edit { putInt("rowingLevel", value) }
+
     /** Name of the plan or routine to start with: empty for none, or null when that was never chosen. */
     fun chosenPlan(sport: Sport): String? = text("chosen-${sport.name}")
 
@@ -170,7 +180,7 @@ class Settings(private val app: Context) {
         val json = JSONObject(text)
         prefs.edit {
             json.keys().asSequence().filter { MOVES.matches(it) && !prefs.contains(it) }.forEach { name ->
-                val number = name in setOf("goalMinutes", "goalWorkouts", "restSeconds")
+                val number = name in setOf("goalMinutes", "goalWorkouts", "restSeconds", "rowingLevel")
                 when (val value = json.get(name)) {
                     is Int -> if (number) putInt(name, value.coerceIn(0, 10_000))
                     is Boolean -> if (FLAGS.matches(name)) putBoolean(name, value)
@@ -342,8 +352,8 @@ class Settings(private val app: Context) {
     }
 
     private companion object {
-        val FLAGS = Regex("(shareRowingDistance|goldenPoint|buzzBand|musicKeys|pauseMusic|smallWindow|liveMap|mapFirst|countAloud|(autoPause|speakSplits|speakTimer)(-[A-Z]+)?)")
-        val MOVES = Regex("(${FLAGS.pattern}|goalMinutes|goalWorkouts|restSeconds|lastSport|routines|plans|barbell|bars|challenges|(heart|plan|music|apps|talk|guard|pace)-[A-Z]+|meters-[A-Z]+-(true|false))")
+        val FLAGS = Regex("(shareRowingDistance|goldenPoint|buzzBand|musicKeys|pauseMusic|smallWindow|liveMap|mapFirst|countAloud|countStrokes|(autoPause|speakSplits|speakTimer)(-[A-Z]+)?)")
+        val MOVES = Regex("(${FLAGS.pattern}|goalMinutes|goalWorkouts|restSeconds|rowingLevel|lastSport|routines|plans|barbell|bars|challenges|(heart|plan|music|apps|talk|guard|pace)-[A-Z]+|meters-[A-Z]+-(true|false))")
     }
 
     private fun number(name: String) = prefs.getString(name, null)?.toDoubleOrNull()

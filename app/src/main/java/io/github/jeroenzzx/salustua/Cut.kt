@@ -11,7 +11,7 @@ fun Workout.cut(from: Long, to: Long): Workout {
         track = track.filter { it.at in from..to },
         // The segment that was going on at the new start goes on from there.
         marks = listOfNotNull(marks.lastOrNull { it.at <= from }?.copy(at = from)) + marks.filter { it.at > from && it.at < to },
-        sets = sets.filter { it.at in from..to },
+        sets = sets.filter { it.at in from..to }, strokes = strokes.filter { it in from..to },
     )
     // Only a total is known of these, so they go by time.
     val share = if (seconds > 0) kept.seconds / seconds.toDouble() else 1.0

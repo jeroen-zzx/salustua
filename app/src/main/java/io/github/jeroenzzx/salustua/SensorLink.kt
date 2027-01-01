@@ -159,8 +159,9 @@ class SensorLink(private val context: Context, private val device: BluetoothDevi
             !bike && listen(CyclingSensor.SERVICE, CyclingSensor.NOTIFY),
         ).any { it }
         Recorder.link(name, if (known) LinkState.CONNECTED else LinkState.UNKNOWN)
+        if (!band) read(StandardBattery.SERVICE, StandardBattery.LEVEL)
         if (bike) {
-            ExerciseBike.ABOUT.forEach(::read)
+            ExerciseBike.ABOUT.forEach { read(ExerciseBike.SERVICE, it) }
             bikeSpoke = false
             handler.postDelayed(wakeBike, 8_000)
         }
@@ -179,7 +180,7 @@ class SensorLink(private val context: Context, private val device: BluetoothDevi
     private fun bandSaid(value: ByteArray) {
         Band.heartRate(value)?.let {
             beats++
-            Recorder.heartRate(it)
+            Recorder.heartRate(it, strap = false)
         }
         Band.battery(value)?.let { Recorder.battery(name, it) }
         Band.steps(value)?.let(Recorder::steps)
@@ -202,8 +203,8 @@ class SensorLink(private val context: Context, private val device: BluetoothDevi
         }
     }
 
-    private fun read(about: UUID) {
-        val source = gatt?.getService(ExerciseBike.SERVICE)?.getCharacteristic(about) ?: return
+    private fun read(service: UUID, about: UUID) {
+        val source = gatt?.getService(service)?.getCharacteristic(about) ?: return
         enqueue { it.readCharacteristic(source) }
     }
 
@@ -263,6 +264,9 @@ class SensorLink(private val context: Context, private val device: BluetoothDevi
         gatt: BluetoothGatt, source: BluetoothGattCharacteristic, value: ByteArray, status: Int,
     ) {
         Recorder.log("$name: ${source.uuid} holds ${value.toHexString()}")
+        if (source.uuid == StandardBattery.LEVEL && status == BluetoothGatt.GATT_SUCCESS && value.size == 1) {
+            Recorder.battery(name, value[0].toInt().coerceIn(0, 100))
+        }
         answered(status)
     }
 
@@ -271,7 +275,7 @@ class SensorLink(private val context: Context, private val device: BluetoothDevi
         when (source.uuid) {
             Band.NOTIFY -> bandSaid(value)
             Band.LONG_NOTIFY -> bandSaidMore(value)
-            StandardHeartRate.NOTIFY -> StandardHeartRate.heartRate(value)?.let(Recorder::heartRate)
+            StandardHeartRate.NOTIFY -> StandardHeartRate.heartRate(value)?.let { Recorder.heartRate(it, strap = true) }
             ExerciseBike.NOTIFY -> {
                 bikeSpoke = true
                 ExerciseBike.data(value)?.let { Recorder.pedals(it.cadence, it.speed, it.power) }

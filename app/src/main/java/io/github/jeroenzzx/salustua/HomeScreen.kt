@@ -220,6 +220,19 @@ private fun StartWorkout() {
                 settings.paceGuard(sport, pace)
             }
         }
+        if (sport == Sport.ROWING) {
+            var count by remember { mutableStateOf(settings.countStrokes) }
+            var level by remember { mutableIntStateOf(settings.rowingLevel) }
+            Hairline()
+            ToggleRow(stringResource(R.string.count_strokes), count, stringResource(R.string.count_strokes_note)) {
+                count = it
+                settings.countStrokes = it
+            }
+            LevelRail(level) {
+                level = it
+                settings.rowingLevel = it
+            }
+        }
         if (refused) Text(stringResource(R.string.place_refused), color = MaterialTheme.colorScheme.error)
         PrimaryButton(
             stringResource(R.string.start),

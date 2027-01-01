@@ -3,7 +3,7 @@
     <string name="allow_intro">Om je hartslagbandje en fietssensor te vinden heeft Salustua toegang tot apparaten in de buurt nodig.</string>
     <string name="allow">Toestaan</string>
     <string name="bluetooth_off">Bluetooth staat uit. Zet het aan om sensoren te gebruiken.</string>
-    <string name="searching">Zoeken… Draai de trappers rond om de fietssensor wakker te maken en vink je sensoren aan.</string>
+    <string name="searching">Zoeken… Draai de trappers rond om een fietssensor wakker te maken, en doe je borstband om, een beetje nat. Vink daarna je sensoren aan.</string>
     <string name="sensors">Sensoren</string>
     <string name="sensors_ready">Je sensoren zijn klaar.</string>
     <string name="sensors_missing">Nog %1$d van je sensoren niet gevonden. Je kunt ook zonder starten.</string>
@@ -28,7 +28,7 @@
     <string name="cadence">Cadans</string>
     <string name="average">Gemiddeld %1$d</string>
     <string name="chart_summary">Gemiddeld %1$s, laagste %2$s, hoogste %3$s</string>
-    <string name="still_looking">Zoekt nog naar %1$d van je sensoren. Draai de trappers rond om de fietssensor wakker te maken.</string>
+    <string name="still_looking">Zoekt nog naar %1$d van je sensoren. Draai de trappers rond om een fietssensor wakker te maken, of doe je borstband om.</string>
     <string name="state_connecting">verbinden</string>
     <string name="state_connected">verbonden</string>
     <string name="state_lost">weggevallen, probeert opnieuw</string>
@@ -48,6 +48,13 @@
     <string name="edit_rowing">Stand of slagen wijzigen</string>
     <string name="duration">Duur</string>
     <string name="calories">Calorieën</string>
+    <string name="strokes_short">Slagen</string>
+    <string name="count_strokes">Slagen tellen met de telefoon</string>
+    <string name="count_strokes_note">Stop hem in je broekzak; daar gaat het scherm uit. Je kunt het aantal achteraf nog aanpassen.</string>
+    <string name="strokes_waiting">Stop de telefoon in je broekzak. Het tellen begint na drie gelijke slagen, en die tellen ook mee.</string>
+    <string name="strokes_counted">Geteld door de telefoon. Klopt het aantal? Zo niet, pas het aan.</string>
+    <string name="said_strokes">%1$d slagen per minuut</string>
+    <string name="needs_level">kies je stand</string>
     <string name="stroke_rate">Slagen per minuut</string>
     <string name="power">Vermogen</string>
     <string name="distance">Afstand</string>
@@ -451,7 +458,7 @@
     <string name="welcome_allow">Daarvoor is toegang nodig tot apparaten in de buurt. Met meldingen kun je een training ook pauzeren of stoppen zonder de app te openen.</string>
     <string name="welcome_allowed">De toegang is geregeld.</string>
     <string name="welcome_without">Geen sensor?</string>
-    <string name="welcome_without_note">Dat kan ook. Buiten meet de telefoon je route en tempo; om de locatie vraagt de app pas bij je eerste training buiten. Kracht, tennis en padel hou je met de hand bij.</string>
+    <string name="welcome_without_note">Dat kan ook. Buiten meet de telefoon je route en tempo; om de locatie vraagt de app pas bij je eerste training buiten. Op een roeiapparaat telt hij je slagen vanuit je broekzak. Kracht, tennis en padel hou je met de hand bij.</string>
     <string name="welcome_places">Waar vind je wat?</string>
     <string name="about_train">Kies je sport en eventueel een plan, en start.</string>
     <string name="about_plans">Maak intervallen en krachtschema’s.</string>

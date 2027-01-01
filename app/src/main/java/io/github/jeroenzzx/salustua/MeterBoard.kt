@@ -95,6 +95,8 @@ val Meter.title
         Meter.CLIMB -> R.string.climb
         Meter.PHASE -> R.string.phase
         Meter.CLOCK -> R.string.clock
+        Meter.STROKE_RATE -> R.string.stroke_rate
+        Meter.STROKES -> R.string.strokes_short
     }
 
 private class Shown(val value: String, val unit: String = "", val note: String? = null, val line: List<Reading> = emptyList())
@@ -106,11 +108,12 @@ private fun List<Reading>.fresh(now: Long) = lastOrNull()?.takeIf { now - it.at 
 private fun show(meter: Meter, live: Live, soFar: Workout, now: Long, profile: Profile, limits: Limits?): Shown {
     val workout = live.workout
     val beats = workout.heartRate.fresh(now)
-    val guess = stringResource(R.string.estimated).takeIf { workout.distanceIsGuess }
+    val rowed = soFar.rowed(live.level, profile)
+    val guess = stringResource(R.string.estimated).takeIf { rowed.distanceIsGuess }
     fun number(value: Int?, unit: String = "", note: String? = null, line: List<Reading> = emptyList()) =
         Shown(value?.toString() ?: "–", unit, note, line)
 
-    val metres = workout.metres
+    val metres = rowed.metres
     return when (meter) {
         Meter.TIME -> Shown(durationText(soFar.seconds))
         Meter.DISTANCE -> Shown(if (metres == null) "–" else "%.2f".format(metres / 1000.0), "km", guess)
@@ -137,12 +140,16 @@ private fun show(meter: Meter, live: Live, soFar: Workout, now: Long, profile: P
             workout.cadence,
         )
         Meter.TURNS -> number(remember(workout.cadence) { workout.turns() })
-        Meter.POWER -> number(
+        Meter.POWER -> if (workout.sport == Sport.ROWING) number(
+            // As hard as the level asks, as often as now.
+            workout.strokes.strokeRate(now)?.takeIf { live.level > 0 }?.let { row(live.level, it, 60, profile).watts }, "W",
+            stringResource(if (live.level > 0) R.string.estimated else R.string.needs_level),
+        ) else number(
             workout.power.fresh(now), "W", stringResource(R.string.by_sensor).takeIf { workout.power.isNotEmpty() },
             workout.power,
         )
         Meter.KCAL -> number(
-            remember(workout.heartRate.size, metres, soFar.seconds / 10, profile) { calories(soFar, profile) }, "kcal",
+            remember(workout.heartRate.size, metres, soFar.seconds / 10, profile) { calories(rowed, profile) }, "kcal",
             stringResource(R.string.estimated),
         )
         Meter.OXYGEN -> {
@@ -166,6 +173,11 @@ private fun show(meter: Meter, live: Live, soFar: Workout, now: Long, profile: P
             )
         }
         Meter.CLOCK -> Shown(timeText(now))
+        Meter.STROKE_RATE -> number(
+            workout.strokes.strokeRate(now), line = remember(workout.strokes) { workout.strokeRates() },
+            note = workout.strokes.size.takeIf { it > 0 && soFar.seconds > 0 }?.let { stringResource(R.string.average, (it * 60.0 / soFar.seconds).roundToInt()) },
+        )
+        Meter.STROKES -> number(workout.strokes.size.takeIf { it > 0 })
     }
 }
 

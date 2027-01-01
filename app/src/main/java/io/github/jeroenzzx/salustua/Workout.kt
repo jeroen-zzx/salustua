@@ -66,6 +66,8 @@ data class Workout(
     val note: String = "",
     /** Push-ups and the like that were to be done. */
     val drills: List<Drill> = emptyList(),
+    /** The moments of the strokes that the phone counted. How many there were is up to [rowing], which can be corrected. */
+    val strokes: List<Long> = emptyList(),
 ) {
     val id get() = start
     val seconds get() = ((end - start - pauses.sumOf { it.to - it.from }) / 1000).coerceAtLeast(0)
@@ -213,6 +215,7 @@ fun Workout.toJson(): String = JSONObject().apply {
     plan?.let { put("plan", it) }
     if (note.isNotEmpty()) put("note", note)
     if (drills.isNotEmpty()) put("drills", drills.toJson(start))
+    if (strokes.isNotEmpty()) put("strokes", JSONArray(strokes.map { it - start }))
     if (sets.isNotEmpty()) {
         put("sets", JSONArray().also { json ->
             sets.forEach { json.put(it.at - start).put(it.exercise).put(it.reps).put(it.kg) }
@@ -273,6 +276,7 @@ fun workoutFromJson(text: String): Workout {
         plan = if (json.has("plan")) json.getString("plan") else null,
         note = json.optString("note"),
         drills = drillsFrom(json.optJSONArray("drills"), start),
+        strokes = json.optJSONArray("strokes")?.let { all -> (0 until all.length()).map { start + all.getLong(it) } }.orEmpty(),
         sets = json.optJSONArray("sets")?.let { sets ->
             (0 until sets.length() - 3 step 4).map {
                 LiftSet(start + sets.getLong(it), sets.getString(it + 1), sets.getInt(it + 2), sets.getDouble(it + 3), it / 4 in warmups)

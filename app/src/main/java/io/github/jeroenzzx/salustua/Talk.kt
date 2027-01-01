@@ -5,15 +5,15 @@ import kotlin.math.roundToInt
 /** What can be said along the way. */
 enum class Said(val title: Int) {
     DISTANCE(R.string.said_distance), SPLIT(R.string.said_split), PACE(R.string.average_pace), SPEED(R.string.average_speed),
-    TIME(R.string.said_time), HEART(R.string.heart_rate)
+    TIME(R.string.said_time), HEART(R.string.heart_rate), STROKES(R.string.stroke_rate)
 }
 
-/** What makes sense for a sport. Rowing only knows its distance afterwards. */
+/** What makes sense for a sport. The distance of rowing is too much of a guess to say. */
 fun saidFor(sport: Sport) = when {
-    sport == Sport.CYCLING -> Said.entries - Said.PACE
-    sport.gps -> Said.entries
+    sport == Sport.CYCLING -> Said.entries - Said.PACE - Said.STROKES
+    sport.gps -> Said.entries - Said.STROKES
     sport == Sport.BIKE -> listOf(Said.DISTANCE, Said.SPEED, Said.TIME, Said.HEART)
-    sport == Sport.ROWING -> listOf(Said.TIME, Said.HEART)
+    sport == Sport.ROWING -> listOf(Said.TIME, Said.HEART, Said.STROKES)
     else -> emptyList()
 }
 
@@ -34,6 +34,7 @@ data class Talk(val every: Every, val said: Set<Said>) {
             val usual = when {
                 sport == Sport.CYCLING -> Talk(Every(5000), setOf(Said.DISTANCE, Said.SPEED))
                 sport.gps -> Talk(Every(1000), setOf(Said.DISTANCE, Said.SPLIT))
+                sport == Sport.ROWING -> Talk(Every(minutes = 5), setOf(Said.TIME, Said.HEART, Said.STROKES))
                 else -> Talk(Every(minutes = 5), setOf(Said.TIME, Said.HEART))
             }
             val parts = text?.split(';') ?: return usual

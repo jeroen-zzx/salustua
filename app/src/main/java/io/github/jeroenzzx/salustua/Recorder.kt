@@ -41,6 +41,8 @@ data class Live(
     val routine: Routine? = null,
     /** Whether the last of the drills is what this is about now. */
     val drilling: Boolean = false,
+    /** What the rowing machine is set to, or 0 when that is not known. */
+    val level: Int = 0,
 ) {
     val drill get() = workout.drills.lastOrNull()?.takeIf { drilling }
 
@@ -91,6 +93,7 @@ object Recorder {
     var buzzBand: ((Int) -> Unit)? = null
 
     private var profile = Profile()
+    private var source = HeartSource()
     private var logFile: File? = null
 
     private fun draft(context: Context) = File(context.filesDir, "draft.json")
@@ -104,7 +107,8 @@ object Recorder {
         logFile = File(folder, "salustua-$name.txt")
         profile = context.app.settings.profile.value
         val now = System.currentTimeMillis()
-        val live = Live(Workout(sport, now, now, plan = routine?.name), routine = routine)
+        source = HeartSource()
+        val live = Live(Workout(sport, now, now, plan = routine?.name), routine = routine, level = context.app.settings.rowingLevel)
         state.value = planned?.let { live.begun(it, now) } ?: live
         planned = null
         routine = null
@@ -128,7 +132,7 @@ object Recorder {
         val workout = live.settled(now())
         state.value = Live(workout, running = false)
         saveDraft(context)
-        log("End: ${workout.heartRate.size} heart rates, ${workout.cadence.size} cadences in ${workout.seconds} s")
+        log("End: ${workout.heartRate.size} heart rates, ${workout.cadence.size} cadences, ${workout.strokes.size} strokes in ${workout.seconds} s")
     }
 
     /** After saving the workout, or throwing it away. */
@@ -157,7 +161,17 @@ object Recorder {
         }
     }
 
-    fun heartRate(value: Int) = add { it.copy(heartRate = it.heartRate + Reading(now(), value)) }
+    fun heartRate(value: Int, strap: Boolean) {
+        if (source.takes(strap, now())) add { it.copy(heartRate = it.heartRate + Reading(now(), value)) }
+    }
+
+    /** The first ones are told a little late, so some may be from before a pause. */
+    fun strokes(at: List<Long>) = add { workout ->
+        val from = workout.pauses.lastOrNull()?.to ?: workout.start
+        workout.copy(strokes = workout.strokes + at.filter { it >= from })
+    }
+
+    fun level(level: Int) = state.update { it?.copy(level = level) }
 
     /** What a bike sensor says at one moment: turns per minute, km/h and watts. */
     fun pedals(cadence: Int?, speed: Double? = null, power: Int? = null) = add { workout ->

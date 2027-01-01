@@ -148,6 +148,13 @@ fun RecordingScreen(live: Live, scroll: ScrollState = rememberScrollState()) = P
     fun keys() {
         if (workout.sport.phases) SegmentKeys(live, soFar, now)
         if (workout.sport == Sport.STRENGTH) LiftKeys(live, now)
+        if (workout.sport == Sport.ROWING) Panel {
+            if (settings.countStrokes && workout.strokes.isEmpty()) Text(stringResource(R.string.strokes_waiting), color = Fold.Quiet)
+            LevelRail(live.level) {
+                settings.rowingLevel = it
+                Recorder.level(it)
+            }
+        }
     }
     if (steered) keys()
     var mapFirst by remember { mutableStateOf(settings.mapFirst) }
@@ -227,8 +234,13 @@ fun FinishScreen(workout: Workout, onDone: (Long?) -> Unit) = Page(stringResourc
     }
 
     if (workout.sport == Sport.ROWING) {
-        RowingForm(null, onSave = ::save)
-        SecondaryButton(stringResource(R.string.save_without_strokes), { save(null) })
+        val counted = workout.strokes.size
+        RowingForm(if (counted > 0) context.app.settings.rowingLevel else 0, counted, if (counted > 0) R.string.strokes_counted else null, onSave = ::save)
+        SecondaryButton(stringResource(R.string.save_without_strokes), {
+            context.keep(workout.copy(felt = felt, note = note.trim(), strokes = emptyList()).calculated(context.app.settings.profile.value))
+            Recorder.clear(context)
+            onDone(workout.id)
+        })
     } else {
         PrimaryButton(stringResource(R.string.save), { save(null) })
     }
@@ -264,15 +276,20 @@ fun NumberField(label: String, value: String, modifier: Modifier = Modifier, onC
 /** Accepts a decimal comma. */
 fun String.number() = trim().replace(',', '.').toDoubleOrNull()
 
-/** Level and strokes. */
+/** What a rowing machine is set to. Zero stands for not chosen yet, so a forgotten level never slips through. */
 @Composable
-private fun RowingForm(rowing: Rowing?, minutesOk: Boolean = true, onSave: (Pair<Int, Int>) -> Unit) {
-    var level by rememberSaveable { mutableIntStateOf(rowing?.level ?: 0) }
-    var strokes by rememberSaveable { mutableStateOf(rowing?.strokes?.toString().orEmpty()) }
+fun LevelRail(level: Int, onChange: (Int) -> Unit) =
+    Rail(stringResource(R.string.level_short), level, 0..Profile.LEVELS, if (level == 0) "–" else "$level", onChange)
+
+/** Level and strokes. Either is 0 when it is not known yet. */
+@Composable
+private fun RowingForm(firstLevel: Int, firstStrokes: Int, note: Int? = null, minutesOk: Boolean = true, onSave: (Pair<Int, Int>) -> Unit) {
+    var level by rememberSaveable { mutableIntStateOf(firstLevel) }
+    var strokes by rememberSaveable { mutableStateOf(if (firstStrokes > 0) "$firstStrokes" else "") }
     val strokesValue = strokes.trim().toIntOrNull()?.takeIf { it in 1..99_999 }
     Panel {
-        // Zero stands for not chosen yet, so a forgotten level never slips through.
-        Rail(stringResource(R.string.level_short), level, 0..Profile.LEVELS, if (level == 0) "–" else "$level") { level = it }
+        if (note != null) Text(stringResource(note), color = Fold.Quiet)
+        LevelRail(level) { level = it }
         NumberField(stringResource(R.string.strokes), strokes) { strokes = it }
     }
     PrimaryButton(
@@ -291,7 +308,7 @@ fun EnterRowingScreen(onDone: (Long?) -> Unit) = Page(stringResource(R.string.en
         Text(stringResource(R.string.enter_rowing_note), color = Fold.Quiet)
         NumberField(stringResource(R.string.minutes), minutes) { minutes = it }
     }
-    RowingForm(null, minutesOk = length != null) { entry ->
+    RowingForm(0, 0, minutesOk = length != null) { entry ->
         val end = System.currentTimeMillis()
         val workout = Workout(Sport.ROWING, end - ((length ?: 0.0) * 60_000).toLong(), end)
             .calculated(context.app.settings.profile.value, entry)
@@ -391,10 +408,11 @@ fun WorkoutScreen(workout: Workout, onOpen: (Long) -> Unit, onBack: () -> Unit) 
     Chart(R.string.speed_kmh, workout.speed, workout, tenths = true)
     Chart(R.string.power_watts, workout.power, workout)
     Chart(R.string.cadence, workout.cadence, workout)
+    Chart(R.string.stroke_rate, remember(workout) { workout.strokeRates() }, workout)
     Chart(R.string.altitude, remember(workout) { workout.track.mapNotNull { p -> p.alt?.let { Reading(p.at, it.roundToInt()) } } }, workout)
 
     if (edit) {
-        RowingForm(workout.rowing) {
+        RowingForm(workout.rowing?.level ?: 0, workout.rowing?.strokes ?: workout.strokes.size) {
             // Changed, so Health Connect has to get it again.
             context.keep(workout.calculated(profile, it).copy(inHealth = false))
             edit = false
@@ -421,8 +439,8 @@ fun WorkoutScreen(workout: Workout, onOpen: (Long) -> Unit, onBack: () -> Unit) 
                     Toast.makeText(context, resources.getString(R.string.health_failed, e.message), Toast.LENGTH_LONG).show()
                     return@launch
                 }
-                val short = workout.cut(from, to).copy(inHealth = false)
-                    .calculated(profile, workout.rowing?.let { it.level to it.strokes })
+                val part = workout.cut(from, to).copy(inHealth = false)
+                val short = part.calculated(profile, workout.rowingWithin(part))
                 context.keep(short)
                 if (short.id != workout.id) {
                     onOpen(short.id)

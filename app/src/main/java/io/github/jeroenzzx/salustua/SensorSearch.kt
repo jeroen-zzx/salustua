@@ -45,5 +45,5 @@ fun searchSensors(context: Context): Flow<List<Found>> = callbackFlow {
     awaitClose { if (manager.adapter?.isEnabled == true) scanner?.stopScan(callback) }
 }
 
-private val NAMES = Regex("^(H59|Sprite)", RegexOption.IGNORE_CASE)
+private val NAMES = Regex("^(H59|Sprite|Polar|COOSPO|Magene|TICKR|HRM)", RegexOption.IGNORE_CASE)
 private val SERVICES = setOf(Band.SERVICE, StandardHeartRate.SERVICE, CyclingSensor.SERVICE)

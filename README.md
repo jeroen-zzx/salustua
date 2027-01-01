@@ -61,6 +61,7 @@ Needs Android 14 or later. In English and Dutch.
 - Plans that vibrate and speak at every step. An H59 band can vibrate along (new, and not yet proven on every band).
 - Sets, repetitions and weights, freely or along your own days of training, with warm-up sets and which plates go on the bar.
 - Push-ups, sit-ups and pull-ups that the phone counts: with your nose on the screen, against your chest or in your pocket. Freely, towards a number, or as a challenge of 30, 60 or 90 days that goes by your own test.
+- Strokes on a rowing machine, counted by the phone in your trouser pocket, with strokes per minute, power and distance as you go (new, and not yet proven on a real machine). You can always correct the number, or enter it all by hand.
 - Progress for every sport and exercise, from a week up to three years.
 - A voice that tells what you choose, every so many kilometres or minutes: distance, pace, speed, time and heart rate.
 - Training by heart rate or by pace: a warning when it gets too high or too low, too fast or too slow.
@@ -82,8 +83,10 @@ Needs Android 14 or later. In English and Dutch.
 **Sensors**
 - Heart rate, steps, battery and oxygen of an H59 band, also while Gadgetbridge is connected to it (measuring oxygen on
   demand is a trial: the command comes from a related ring).
-- Exercise bikes, heart rate straps and cadence sensors that follow the Bluetooth standard.
-- Rowing machines without a connection: power and distance are estimated from level, strokes and time.
+- Exercise bikes, heart rate straps and cadence sensors that follow the Bluetooth standard. With a strap and a band at the same time the strap
+  counts, and the band takes over when it falls silent.
+- Rowing machines without a connection: power and distance are estimated from level, strokes and time. The phone
+  can count the strokes.
 
 **Your data**
 - Goes to Health Connect if you want, from where an app such as Health Sync can pass it on to Strava.
@@ -96,7 +99,7 @@ Needs Android 14 or later. In English and Dutch.
 This is a hobby project, made for one person's phone, band and machines. It is unfinished, comes without support or
 warranty, and may change or stop at any time.
 
-- It is **not a medical device**. Heart rate comes from a cheap wrist sensor and can be wrong; never base health
+- It is **not a medical device**. Heart rate comes from a cheap wrist sensor or a strap and can be wrong; never base health
   decisions on it.
 - The advice on training and the heart rate limits are rules of thumb. When you do not feel well, do not go by them.
 - Calories, power, oxygen, and the speed and distance of a rowing machine or exercise bike are estimates. GPS distance and climb have errors too.
