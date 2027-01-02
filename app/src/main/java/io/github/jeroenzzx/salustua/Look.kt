@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.Handler
 import android.os.Looper
+import androidx.annotation.Keep
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -94,7 +95,11 @@ class LookStore(private val prefs: SharedPreferences?, private val context: Cont
     private val later = if (context == null) null else Handler(Looper.getMainLooper())
     private val tell = Runnable { val now = look; thread { context?.showSiblings(now) } }
 
-    /** In a field, because the preferences themselves only hold on to it loosely. */
+    /**
+     * In a field, because the preferences themselves only hold on to it loosely. Kept, because nothing reads it: a release
+     * would leave the field out, and then the look of another app only came in after a restart.
+     */
+    @field:Keep
     private val listener = SharedPreferences.OnSharedPreferenceChangeListener { changed, _ ->
         val next = Look.from(changed.getString(NAME, null))
         if (next != look) {

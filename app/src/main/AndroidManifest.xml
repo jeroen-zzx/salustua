@@ -53,6 +53,8 @@
         <package android:name="io.github.jeroenzzx.luxaeris.debug" />
         <package android:name="io.github.jeroenzzx.libratua" />
         <package android:name="io.github.jeroenzzx.libratua.debug" />
+        <package android:name="io.github.jeroenzzx.lectaeris" />
+        <package android:name="io.github.jeroenzzx.lectaeris.debug" />
     </queries>
 
     <application
